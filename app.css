@@ -347,3 +347,13 @@ select.in{appearance:auto}
 .pfe{color:var(--accent)}
 .cmail{margin-top:10px}.cmail summary{cursor:pointer;color:var(--accent);font-weight:600;padding:4px 0}
 .cmail label{display:block;margin-top:8px}
+/* редактор днів */
+.l1 .dayed{margin-left:auto;padding:6px 12px;font-size:14px}
+.dyrow{padding:12px 0;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+.dyh{display:flex;align-items:center;gap:10px}.dyh .in{flex:1;min-width:0}
+.dycols{display:flex;gap:8px;flex-wrap:wrap}
+.dyc{width:30px;height:30px;border-radius:50%;border:2px solid transparent}
+.dyc.on{border-color:var(--ink);box-shadow:0 0 0 2px var(--bg) inset}
+.dyz{display:flex;gap:6px;flex-wrap:wrap}.dyz .chip{padding:5px 10px;font-size:13px}
+.dyh .dn{font-family:var(--f-display);font-weight:800;font-size:30px;line-height:1;color:var(--muted);width:34px;flex:none;text-align:center}
+.dyh .dn .ico{font-size:40px}
