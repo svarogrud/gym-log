@@ -1,6 +1,6 @@
 (function(){
   'use strict';
-  var APP_VERSION='42';
+  var APP_VERSION='43';
   var NEED_SCRIPT=8; // має збігатися з SCRIPT_VERSION у apps-script/Code.gs
   // Мова інтерфейсу: українська або англійська (⚙ → Мова). За замовчуванням — мова телефона.
   var LANG='uk';
@@ -2561,7 +2561,9 @@
      Дані, як і раніше, живуть на телефоні (localStorage); хмара — їхня копія і синхронізація між пристроями.
      users/{uid}/s/{ключ тренування} = {j: JSON тренування, u: коли змінено, del?: видалено}
      users/{uid}/kv/{назва}          = {j: JSON налаштування, u: коли змінено}  — бібліотека вправ, дні, порядок, нотатки, профіль, відпочинок */
-  var FB_CONFIG=null; // заповнюється налаштуваннями проєкту Firebase
+  // Налаштування веб-застосунку Firebase — не секрет: доступ до даних обмежують правила Firestore (кожен бачить лише своє)
+  var FB_CONFIG={apiKey:'AIzaSyCTGbEgwVjChx4uw1gYKgat5Paj80EdmYw',authDomain:'gym-log-ae0e2.firebaseapp.com',projectId:'gym-log-ae0e2',
+    storageBucket:'gym-log-ae0e2.firebasestorage.app',messagingSenderId:'826800280870',appId:'1:826800280870:web:c4f4b31d71b808e5ca5de7'};
   var CLOUD_KEYS={'gym.lib.v1':'lib','gym.exdays.v1':'exdays','gym.order.v1':'order','gym.exnote.v1':'exnote','gym.profile.v1':'profile','gym.rest.v1':'rest'};
   var LSCS='gym.cloud.v1';
   var cs={uid:'',email:'',pulled:0,pushed:{},kvat:{},at:0,err:''};
