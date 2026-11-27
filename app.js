@@ -1,12 +1,22 @@
 (function(){
   'use strict';
-  var APP_VERSION='37';
-  var NEED_SCRIPT=6; // має збігатися з SCRIPT_VERSION у apps-script/Code.gs
+  var APP_VERSION='38';
+  var NEED_SCRIPT=7; // має збігатися з SCRIPT_VERSION у apps-script/Code.gs
   // Мова інтерфейсу: українська або англійська (⚙ → Мова). За замовчуванням — мова телефона.
   var LANG='uk';
   try{LANG=localStorage.getItem('gym.lang.v1')||((navigator.language||'').toLowerCase().indexOf('uk')===0?'uk':'en')}catch(e){LANG=(navigator.language||'').toLowerCase().indexOf('uk')===0?'uk':'en'}
   var LOC=LANG==='en'?'en-GB':'uk-UA';
   var EN={
+"У скрипті немає ключа: створіть у Apps Script файл Token.gs з рядком const TOKEN = 'ваш ключ'; і зробіть New version.": "The script has no key: in Apps Script create a Token.gs file with the line const TOKEN = 'your key'; and deploy a New version.",
+"Скрипт у таблиці": "Script in the sheet",
+"Потрібна версія ": "Required version ",
+"Ключ тримайте в окремому файлі Token.gs — тоді Code.gs замінюється цілком. Кнопка копіює свіжий Code.gs: в Apps Script виділіть усе в Code.gs, вставте, збережіть і зробіть Deploy → Manage deployments → ✏️ → New version.": "Keep the key in a separate Token.gs file, so Code.gs can be replaced whole. The button copies the latest Code.gs: in Apps Script select all in Code.gs, paste, save, then Deploy → Manage deployments → ✏️ → New version.",
+"Скопіювати новий скрипт": "Copy the latest script",
+"Виділено — скопіюйте вручну": "Selected — copy it manually",
+"Скопійовано ✓": "Copied ✓",
+"Скрипт скопійовано — вставте його в Code.gs": "Script copied — paste it into Code.gs",
+"Не вдалося завантажити скрипт — потрібен інтернет": "Couldn't load the script — you need internet",
+"⚙ → «Скопіювати новий скрипт», вставте в Code.gs і зробіть Deploy → Manage deployments → New version.": "⚙ → “Copy the latest script”, paste into Code.gs and Deploy → Manage deployments → New version.",
 "Журнал": "Log",
 "Ще немає завершених тренувань.": "No finished workouts yet.",
 "Зверху — вправи, що повторюються в різних днях; нижче — решта по порядку. Натисніть дату, щоб відкрити тренування, або вправу — деталі.": "On top — exercises repeated across days; below — the rest in order. Tap a date to open the workout, or an exercise for details.",
@@ -826,6 +836,7 @@
     var c=e&&e.code;
     if(c==='no_config')return T('Таблицю не підключено. Натисніть ⚙ угорі й вставте адресу скрипта.');
     if(c==='offline')return T('Немає інтернету. Запишу в таблицю, щойно з’явиться мережа.');
+    if(c==='no_token')return T('У скрипті немає ключа: створіть у Apps Script файл Token.gs з рядком const TOKEN = \'ваш ключ\'; і зробіть New version.');
     if(c==='bad_token')return T('Ключ не збігається з ключем у скрипті. Перевірте налаштування (⚙).');
     if(c==='not_json')return T('Скрипт відповів не так, як очікувалось. Перевірте, що його опубліковано як веб-застосунок з доступом «Anyone».');
     if(c==='timeout')return T('Таблиця не відповіла вчасно. Спробуйте ще раз.');
@@ -1107,7 +1118,7 @@
     var nd=nextDay(), dd=DAYS[nd], today=todayISO();
     var open=null;
     Object.keys(sessions).forEach(function(k){var s=sessions[k];if(s.date===today&&!s.finished&&(!open||s.updated>open.updated))open=s});
-    var h='<div class="top"><div class="tt"><h1 class="brand">Gym Log</h1><div class="date">'+new Date().toLocaleDateString(LOC,{weekday:'long',day:'numeric',month:'long'})+T('</div></div><button class="gear" data-act="cfg" aria-label="Налаштування таблиці">⚙</button></div>');
+    var h='<div class="top"><div class="tt"><h1 class="brand">Gym Log <small class="ver">v'+APP_VERSION+'</small></h1><div class="date">'+new Date().toLocaleDateString(LOC,{weekday:'long',day:'numeric',month:'long'})+T('</div></div><button class="gear" data-act="cfg" aria-label="Налаштування таблиці">⚙</button></div>');
     if(!cfg.url)h+=T('<button class="resume" data-act="cfg"><div><b>Підключіть таблицю</b><div class="tag">Щоб підтягнути історію й зберігати резервну копію</div></div><span>Налаштувати</span></button>');
     if(bkFocus&&sessions[bkFocus])h+='<div id="bkbox" class="bkbox" data-key="'+bkFocus+'">'+bkInner(sessions[bkFocus])+'</div>';
     if(open){
@@ -1352,6 +1363,9 @@
       '<p class="pkerr" id="cerr" role="status"></p>'+
       T('<button class="cta" type="button" data-act="csave">Зберегти й перевірити</button>')+
       T('<p class="sync">Адреса й ключ зберігаються тільки на цьому пристрої. Як їх отримати, описано в README репозиторію.</p></div>')+
+      '<div class="pkf upd"><div class="sec">'+T('Скрипт у таблиці')+'</div><p class="sync">'+T('Потрібна версія ')+NEED_SCRIPT+'. '+
+        T('Ключ тримайте в окремому файлі Token.gs — тоді Code.gs замінюється цілком. Кнопка копіює свіжий Code.gs: в Apps Script виділіть усе в Code.gs, вставте, збережіть і зробіть Deploy → Manage deployments → ✏️ → New version.')+'</p>'+
+        '<button class="retry" type="button" data-act="cpscript" id="cpsb">'+T('Скопіювати новий скрипт')+'</button><textarea class="ptxt" id="cpst" hidden readonly></textarea></div>'+
       T('<div class="pkf upd"><div class="sec">Апка</div><p class="sync">Версія ')+APP_VERSION+T('. Якщо після змін нова версія не з’явилась, оновіть вручну. Тренування й налаштування залишаться.</p>')+
       T('<button class="retry" type="button" data-act="upd" id="updb">Оновити апку</button></div>')+
       '<div class="pkf upd"><div class="sec">Мова · Language</div><div class="langs">'+
@@ -1379,7 +1393,7 @@
       m.textContent=T('З’єднано з таблицею «')+(j.title||'')+'» · '+sv+T('. Завантажую програму…');
       loadProgram().then(function(ok){
         m.textContent=T('З’єднано з таблицею «')+(j.title||'')+'» · '+sv+'.'+(ok?T(' Програму завантажено з вкладки «Програма».'):'');
-        if(old(j)){m.className='pkerr';m.textContent+=' '+T('Скрипт у таблиці застарів')+' ('+T('потрібна v')+NEED_SCRIPT+'). '+T('Вставте новий Code.gs і зробіть Deploy → Manage deployments → New version.')}
+        if(old(j)){m.className='pkerr';m.textContent+=' '+T('Скрипт у таблиці застарів')+' ('+T('потрібна v')+NEED_SCRIPT+'). '+T('⚙ → «Скопіювати новий скрипт», вставте в Code.gs і зробіть Deploy → Manage deployments → New version.')}
         syncPending();
       });
     },function(e){m.textContent=errText(e)});
@@ -2247,6 +2261,14 @@
     else if(act==='cfg')openSettings();
     else if(act==='csave')saveSettings();
     else if(act==='upd')updateApp();
+    else if(act==='cpscript'){
+      var cb=document.getElementById('cpsb');cb.disabled=true;
+      fetch('apps-script/Code.gs',{cache:'no-cache'}).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(txt){
+        cb.disabled=false;
+        var fb=function(){var ta=document.getElementById('cpst');ta.hidden=false;ta.value=txt;ta.focus();ta.select();cb.textContent=T('Виділено — скопіюйте вручну')};
+        if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(function(){cb.textContent=T('Скопійовано ✓');toast(T('Скрипт скопійовано — вставте його в Code.gs'))},fb);else fb();
+      }).catch(function(){cb.disabled=false;toast(T('Не вдалося завантажити скрипт — потрібен інтернет'))});
+    }
     else if(act==='exlist')renderExList();
     else if(act==='prompt')openPrompt();
     else if(act==='swapl'){

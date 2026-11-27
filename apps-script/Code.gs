@@ -1,18 +1,25 @@
 /**
- * Gym Log ↔ Google Sheets.  ВЕРСІЯ СКРИПТА: 6
+ * Gym Log ↔ Google Sheets.  ВЕРСІЯ СКРИПТА: 7
  *
- * Після вставки перевірте: ⚙ в апці → «Зберегти й перевірити» покаже «скрипт v6»,
- * а адреса веб-застосунку в браузері — {"ok":true,"app":"gym-log","version":6}.
+ * Після вставки перевірте: ⚙ в апці → «Зберегти й перевірити» покаже «скрипт v7»,
+ * а адреса веб-застосунку в браузері — {"ok":true,"app":"gym-log","version":7}.
  *
- * Вставте цей файл у свою таблицю: Розширення → Apps Script.
- * Замініть TOKEN на власний довгий ключ і опублікуйте як веб-застосунок
- * (Deploy → New deployment → Web app, Execute as: Me, Who has access: Anyone).
- * Той самий ключ вставте в апку (⚙ → «Ключ із скрипта»).
+ * Ключ живе в ОКРЕМОМУ файлі проєкту, тож цей файл можна замінювати цілком, нічого не вписуючи:
+ *   Apps Script → «+» біля «Файли» → Script → назва Token → вміст одним рядком:
+ *   const TOKEN = 'ваш-довгий-ключ';
+ * Той самий ключ — в апці (⚙ → «Ключ із скрипта»).
+ *
+ * Оновлення: ⚙ в апці → «Скопіювати новий скрипт» → у Code.gs виділити все й вставити → Зберегти →
+ * Deploy → Manage deployments → ✏️ → Version: New version → Deploy.
+ *
+ * Перше встановлення: Розширення → Apps Script, вставити цей файл, створити Token.gs (див. вище),
+ * Deploy → New deployment → Web app, Execute as: Me, Who has access: Anyone.
  *
  * @OnlyCurrentDoc  скрипт отримує доступ лише до цієї таблиці, а не до всіх ваших файлів
  */
-const SCRIPT_VERSION = 6;     // збільшується з кожною зміною цього файлу
-const TOKEN = 'ЗАМІНІТЬ-НА-СВІЙ-КЛЮЧ';
+const SCRIPT_VERSION = 7;     // збільшується з кожною зміною цього файлу
+// TOKEN оголошено в Token.gs (спільна область видимості проєкту Apps Script)
+function token_() { return typeof TOKEN === 'undefined' ? '' : String(TOKEN).trim(); }
 const SHEET_NAME = 'Sheet1';     // журнал: вправи в рядках, тренування в стовпцях
 const PROGRAM_NAME = 'Програма'; // вправи: назва в журналі, назва в апці, тип, дні, підходи, повтори, вага, примітка, ID, медіа
 const DAYS_NAME = 'Дні';         // дні (порядок рядків = порядок в апці): №, назва, опис, колір, іконка, порядок вправ
@@ -29,9 +36,9 @@ function doPost(e) {
   } catch (err) {
     return json({ ok: false, error: 'bad_json' });
   }
-  if (!TOKEN || TOKEN.indexOf('ЗАМІНІТЬ') === 0 || req.token !== TOKEN) {
-    return json({ ok: false, error: 'bad_token' });
-  }
+  const tok = token_();
+  if (!tok || tok.indexOf('ЗАМІНІТЬ') === 0) return json({ ok: false, error: 'no_token' });
+  if (req.token !== tok) return json({ ok: false, error: 'bad_token' });
 
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);

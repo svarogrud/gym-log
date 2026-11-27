@@ -342,3 +342,4 @@ select.in{appearance:auto}
 .lgc small{display:block;font-size:11px;color:var(--muted);margin-top:2px}
 .lgd{text-align:center;color:var(--muted);padding:8px 0!important}
 .lgsep td{padding-bottom:10px!important;border-bottom:1px dashed var(--line)}
+.brand .ver{font-family:var(--f-body,inherit);font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted);vertical-align:middle}
