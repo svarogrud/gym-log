@@ -1,12 +1,16 @@
 (function(){
   'use strict';
-  var APP_VERSION='43';
+  var APP_VERSION='44';
   var NEED_SCRIPT=8; // має збігатися з SCRIPT_VERSION у apps-script/Code.gs
   // Мова інтерфейсу: українська або англійська (⚙ → Мова). За замовчуванням — мова телефона.
   var LANG='uk';
   try{LANG=localStorage.getItem('gym.lang.v1')||((navigator.language||'').toLowerCase().indexOf('uk')===0?'uk':'en')}catch(e){LANG=(navigator.language||'').toLowerCase().indexOf('uk')===0?'uk':'en'}
   var LOC=LANG==='en'?'en-GB':'uk-UA';
   var EN={
+"Видалити це тренування з апки й акаунта? Стовпець у Google-таблиці (якщо є) лишиться.": "Delete this workout from the app and your account? The Google Sheet column (if any) stays.",
+"Так, видалити": "Yes, delete",
+"Тренування видалено": "Workout deleted",
+"auth/unauthorized-domain": "auth/unauthorized-domain",
 "Акаунт": "Account",
 "Ви увійшли як ": "Signed in as ",
 "Синхронізовано о ": "Synced at ",
@@ -1283,7 +1287,8 @@
     var dd=dayOf(cur.day);
     var h=T('<div class="wh"><div class="l1"><button class="back" data-act="home" aria-label="Назад">‹</button><h2>')+dd.n+T('</h2><div class="cnt num" id="pc"></div>')+(locked()?'<button class="back edt" data-act="edit" aria-label="'+T('Редагувати тренування')+'">✎</button>':
         '<button class="back" data-act="ord" aria-label="'+T('Змінити порядок вправ')+'">⇅</button>'+(cur.draft?'':'<button class="back fin" data-act="finish" aria-label="'+(cur.finished?T('Зберегти зміни'):T('Завершити тренування'))+'">✓</button>'))+'</div><div class="bar"><i id="pb"></i></div></div>'+
-      (locked()?'<div class="lockb"><p>'+T('Тренування завершене')+' · '+fmtDate(cur.date)+'</p><button class="retry" data-act="edit">✎ '+T('Редагувати тренування')+'</button></div>':'')+
+      (locked()?'<div class="lockb"><p>'+T('Тренування завершене')+' · '+fmtDate(cur.date)+'</p><button class="retry" data-act="edit">✎ '+T('Редагувати тренування')+'</button> <button class="retry" data-act="fdel">✕ '+T('Видалити')+'</button>'+
+        '<p class="sync" id="fdelq" hidden>'+T('Видалити це тренування з апки й акаунта? Стовпець у Google-таблиці (якщо є) лишиться.')+' <button class="lnk" data-act="fdel2">'+T('Так, видалити')+'</button></p></div>':'')+
       (cur.finished&&cur.editing?'<div class="lockb edit"><p>'+T('Редагування. Зміни запишуться в таблицю, коли натиснете «Зберегти зміни» або вийдете.')+'</p></div>':'')+
       (cur.draft?T('<div class="draft" id="draftb"><p>Перегляд. Тренування почнеться, коли натиснете кнопку або відмітите перший підхід.</p><button class="cta" data-act="begin">Почати тренування</button></div>'):'')+
       '<div class="list">';
@@ -2305,6 +2310,8 @@
     }else if(act==='begin'){beginDraft(true)}
     else if(act==='pfsync'){pfSync.err='';var sb=b;sb.disabled=true;sb.textContent=T('Синхронізую…');syncProfile().then(function(){if(view==='me')renderMe()})}
     else if(act==='cgoogle'||act==='cmail'||act==='csync'||act==='cout'||act==='cout2')cloudAct(act,b);
+    else if(act==='fdel'){var fq=document.getElementById('fdelq');if(fq)fq.hidden=false}
+    else if(act==='fdel2'){if(cur&&sessions[cur.key]){delete sessions[cur.key];saveLocal()}toast(T('Тренування видалено'));renderHome()}
     else if(act==='logmore'){logN+=5;renderLog()}
     else if(act==='open'){
       var s2=sessions[b.getAttribute('data-key')];if(s2)openSession(s2);
