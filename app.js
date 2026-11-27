@@ -1,12 +1,18 @@
 (function(){
   'use strict';
-  var APP_VERSION='39';
-  var NEED_SCRIPT=7; // має збігатися з SCRIPT_VERSION у apps-script/Code.gs
+  var APP_VERSION='40';
+  var NEED_SCRIPT=8; // має збігатися з SCRIPT_VERSION у apps-script/Code.gs
   // Мова інтерфейсу: українська або англійська (⚙ → Мова). За замовчуванням — мова телефона.
   var LANG='uk';
   try{LANG=localStorage.getItem('gym.lang.v1')||((navigator.language||'').toLowerCase().indexOf('uk')===0?'uk':'en')}catch(e){LANG=(navigator.language||'').toLowerCase().indexOf('uk')===0?'uk':'en'}
   var LOC=LANG==='en'?'en-GB':'uk-UA';
   var EN={
+"Заповніть «Профіль» (вік, мету, досвід, скільки часу маєте, обмеження) і складіть запит: апка збере профіль, вашу програму й підсумок останніх 8 тижнів у готовий текст. Вставте його в будь-який AI-чат — отримаєте розбір і програму під себе.": "Fill in your Profile (age, goal, experience, time, limitations) and build the prompt: the app puts your profile, program and the last 8 weeks into ready text. Paste it into any AI chat to get a review and a program for you.",
+"Адреса скрипта або код підключення": "Script URL or connection code",
+"Нова таблиця: зробіть копію шаблону, у меню таблиці «Gym Log → Підключити телефон» — і відскануйте QR або вставте код у ⚙.": "New sheet: make a copy of the template, then in the sheet menu Gym Log → Connect phone scan the QR or paste the code in ⚙.",
+"Як почати": "How to start",
+"Код підключення пошкоджений": "The connection code is broken",
+"Таблицю підключено": "Sheet connected",
 "У скрипті немає ключа: створіть у Apps Script файл Token.gs з рядком const TOKEN = 'ваш ключ'; і зробіть New version.": "The script has no key: in Apps Script create a Token.gs file with the line const TOKEN = 'your key'; and deploy a New version.",
 "Скрипт у таблиці": "Script in the sheet",
 "Потрібна версія ": "Required version ",
@@ -278,7 +284,7 @@
     "Введіть назву вправи.": "Enter the exercise name.",
     "Вправа з такою назвою вже є. Знайдіть її у вкладці «З наявних».": "An exercise with this name already exists. Find it under “Existing”.",
     "<div class=\"pkp\" role=\"dialog\" aria-label=\"Налаштування таблиці\"><div class=\"pkh\"><h2>Таблиця</h2><button class=\"back\" data-act=\"pclose\" aria-label=\"Закрити\">×</button></div>": "<div class=\"pkp\" role=\"dialog\" aria-label=\"Sheet settings\"><div class=\"pkh\"><h2>Sheet</h2><button class=\"back\" data-act=\"pclose\" aria-label=\"Close\">×</button></div>",
-    "<div class=\"pkf\"><label for=\"cu\">Адреса скрипта (Web app URL)<input class=\"in\" id=\"cu\" type=\"url\" inputmode=\"url\" autocomplete=\"off\" spellcheck=\"false\" placeholder=\"https://script.google.com/macros/s/…/exec\" value=\"": "<div class=\"pkf\"><label for=\"cu\">Script address (Web app URL)<input class=\"in\" id=\"cu\" type=\"url\" inputmode=\"url\" autocomplete=\"off\" spellcheck=\"false\" placeholder=\"https://script.google.com/macros/s/…/exec\" value=\"",
+    "<div class=\"pkf\"><label for=\"cu\">Адреса скрипта або код підключення<input class=\"in\" id=\"cu\" type=\"text\" inputmode=\"url\" autocomplete=\"off\" spellcheck=\"false\" placeholder=\"https://script.google.com/macros/s/…/exec\" value=\"": "<div class=\"pkf\"><label for=\"cu\">Script URL or connection code<input class=\"in\" id=\"cu\" type=\"text\" inputmode=\"url\" autocomplete=\"off\" spellcheck=\"false\" placeholder=\"https://script.google.com/macros/s/…/exec\" value=\"",
     "<label for=\"ct\">Ключ із скрипта<input class=\"in\" id=\"ct\" type=\"text\" autocomplete=\"off\" spellcheck=\"false\" value=\"": "<label for=\"ct\">Key from the script<input class=\"in\" id=\"ct\" type=\"text\" autocomplete=\"off\" spellcheck=\"false\" value=\"",
     "<button class=\"cta\" type=\"button\" data-act=\"csave\">Зберегти й перевірити</button>": "<button class=\"cta\" type=\"button\" data-act=\"csave\">Save and check</button>",
     "<p class=\"sync\">Адреса й ключ зберігаються тільки на цьому пристрої. Як їх отримати, описано в README репозиторію.</p></div>": "<p class=\"sync\">The address and key are stored only on this device. The repository README explains how to get them.</p></div>",
@@ -379,6 +385,35 @@
   // Дати останніх тренувань до появи апки (поки історію не імпортовано)
   var SEED={A:'2026-10-25',B:'2026-10-27',C:'2026-10-16'};
 
+  // Стартова програма для нової таблиці (не моя особиста): типові тренажери, вага 0 — виставите після першого разу
+  var STARTER=[
+    ['Еліпс','Еліпс','кардіо','1, 2, 3','','хв','','10 хв','ell','','Elliptical','розминка',''],
+    ['Велосипед','Велосипед','кардіо','1, 2, 3','','хв','','20 хв','bike','','Bike','розминка',''],
+    ['Жим ногами','Жим ногами','сила','1','3','12','0','leg press','lpress','','Leg press','',''],
+    ['Згинання ніг','Згинання ніг','сила','1','3','12','0','leg curl','lcurl','','Seated leg curl','',''],
+    ['Розгинання ніг','Розгинання ніг','сила','1','3','12','0','leg extension','lext','','Leg extension','',''],
+    ['Розведення ніг','Розведення ніг','сила','1','3','15','0','hip abductor','abd','','Hip abductor','',''],
+    ['Зведення ніг','Зведення ніг','сила','1','3','15','0','hip adductor','add','','Hip adductor','',''],
+    ['Сідничні','Сідничні','сила','1','3','12','0','glute','glute','','Glute kickback','',''],
+    ['Ікри стоячи','Ікри стоячи','сила','1','3','15','0','standing calf raise','calfs','','Standing calf raise','',''],
+    ['Тяга верхнього блоку','Тяга верхнього блоку','сила','2','3','12','0','lat pulldown','pull','','Lat pulldown','',''],
+    ['Розвідна тяга сидячи','Розвідна тяга сидячи','сила','2','3','12','0','seated row','drow','','Diverging seated row','',''],
+    ['Жим вгору на тренажері','Жим вгору на тренажері','сила','2','3','12','0','shoulder press','shp','','Shoulder press machine','',''],
+    ['Махи в сторони','Махи в сторони','сила','2','3','12','0','lateral raise','lat','','Lateral raise','',''],
+    ['Тяга до обличчя','Тяга до обличчя','сила','2','3','15','0','face pull','face','','Face pull','',''],
+    ['Гіперекстензія','Гіперекстензія','сила','2','3','12','0','back extension','bext','','Back extension','',''],
+    ['Скручування на тренажері','Скручування на тренажері','сила','2','3','15','0','ab crunch','crunch','','Ab crunch machine','',''],
+    ['Метелик (pec deck)','Метелик (pec deck)','сила','3','3','12','0','pec deck','pdeck','','Pec deck fly','',''],
+    ['Нижня тяга','Нижня тяга','сила','3','3','12','0','low row','lrow','','Low row','',''],
+    ['Біцепс з гантелями','Біцепс з гантелями','сила','3','3','12','0','dumbbell curl','dbic','','Dumbbell curl','',''],
+    ['Трицепс на блоці','Трицепс на блоці','сила','3','3','12','0','triceps pressdown','tri','','Triceps pressdown','',''],
+    ['Планка','Планка','кардіо','1, 3','','підходи; сек','','3*30','plank','','Plank','','']
+  ];
+  var STARTER_DAYS=[
+    ['1','Ноги','ноги, сідниці','#ff9900','ноги','','Legs'],
+    ['2','Спина й плечі','спина, плечі, прес','#4a86e8','плечі, спина','','Back & shoulders'],
+    ['3','Груди й руки','груди, руки','#9900ff','груди, руки','','Chest & arms']
+  ];
   var S=function(n,r,w){var a=[];for(var i=0;i<n;i++)a.push([r,w]);return a};
   var EX={}, DAYS={}, DAYKEYS=[], GROUPS={}, DAYCOL={}, DAYHEX={}, NAME2ID={};
   function normName(t){return String(t==null?'':t).trim().toLowerCase().replace(/\s+/g,' ')}
@@ -420,8 +455,8 @@
     return {id:id,d:d};
   }
   function applyProgram(p){
-    var dayRows=(p&&p.days&&p.days.length)?p.days:BUILTIN.days;
-    var exRows=(p&&p.ex&&p.ex.length)?p.ex:BUILTIN.ex;
+    var dayRows=(p&&p.days&&p.days.length)?p.days:STARTER_DAYS;
+    var exRows=(p&&p.ex&&p.ex.length)?p.ex:STARTER;
     Object.keys(EX).forEach(function(k){delete EX[k]});
     Object.keys(DAYS).forEach(function(k){delete DAYS[k]});
     Object.keys(NAME2ID).forEach(function(k){delete NAME2ID[k]});
@@ -435,7 +470,7 @@
         order:String(r[5]||'').split(/[,;\s]+/).filter(Boolean)};
       DAYKEYS.push(k);
     });
-    if(!DAYKEYS.length&&dayRows!==BUILTIN.days)return applyProgram({days:BUILTIN.days,ex:exRows});
+    if(!DAYKEYS.length&&dayRows!==STARTER_DAYS)return applyProgram({days:STARTER_DAYS,ex:exRows});
     exRows.forEach(function(r){
       if(r.length<13){var bi=BUILTIN.ex.filter(function(x){return x[8]===String(r[8]||'').trim()})[0];if(bi){r=r.slice();while(r.length<11)r.push('');r[11]=bi[11]||'';r[12]=bi[12]||''}}
       var e=exFromRow(r);if(!e||EX[e.id])return;
@@ -931,7 +966,7 @@
     if(!cfg.url||navigator.onLine===false)return Promise.resolve(false);
     if(progLoading)return progLoading;
     progLoading=api('program').then(function(j){
-      if(j.missing)return api('initProgram',{progHead:PROG_HEAD,daysHead:DAYS_HEAD,days:BUILTIN.days,ex:BUILTIN.ex}).then(function(){return api('program')});
+      if(j.missing)return api('initProgram',{progHead:PROG_HEAD,daysHead:DAYS_HEAD,days:STARTER_DAYS,ex:STARTER}).then(function(){return api('program')});
       return j;
     }).then(function(j){
       progLoading=null;
@@ -1119,7 +1154,8 @@
     var open=null;
     Object.keys(sessions).forEach(function(k){var s=sessions[k];if(s.date===today&&!s.finished&&(!open||s.updated>open.updated))open=s});
     var h='<div class="top"><div class="tt"><h1 class="brand">Gym Log <small class="ver">v'+APP_VERSION+'</small></h1><div class="date">'+new Date().toLocaleDateString(LOC,{weekday:'long',day:'numeric',month:'long'})+T('</div></div><button class="gear" data-act="cfg" aria-label="Налаштування таблиці">⚙</button></div>');
-    if(!cfg.url)h+=T('<button class="resume" data-act="cfg"><div><b>Підключіть таблицю</b><div class="tag">Щоб підтягнути історію й зберігати резервну копію</div></div><span>Налаштувати</span></button>');
+    if(!cfg.url)h+=T('<button class="resume" data-act="cfg"><div><b>Підключіть таблицю</b><div class="tag">Щоб підтягнути історію й зберігати резервну копію</div></div><span>Налаштувати</span></button>')+
+      '<p class="sync">'+T('Нова таблиця: зробіть копію шаблону, у меню таблиці «Gym Log → Підключити телефон» — і відскануйте QR або вставте код у ⚙.')+' <a href="'+TEMPLATE_URL+'" target="_blank" rel="noopener">'+T('Як почати')+'</a></p>';
     if(bkFocus&&sessions[bkFocus])h+='<div id="bkbox" class="bkbox" data-key="'+bkFocus+'">'+bkInner(sessions[bkFocus])+'</div>';
     if(open){
       // картка: інформація зверху, дії окремим рядком
@@ -1358,7 +1394,7 @@
   /* ---------- settings ---------- */
   function openSettings(){
     pk.innerHTML=T('<div class="pkp" role="dialog" aria-label="Налаштування таблиці"><div class="pkh"><h2>Таблиця</h2><button class="back" data-act="pclose" aria-label="Закрити">×</button></div>')+
-      T('<div class="pkf"><label for="cu">Адреса скрипта (Web app URL)<input class="in" id="cu" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" value="')+esc(cfg.url)+'"></label>'+
+      T('<div class="pkf"><label for="cu">Адреса скрипта або код підключення<input class="in" id="cu" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" value="')+esc(cfg.url)+'"></label>'+
       T('<label for="ct">Ключ із скрипта<input class="in" id="ct" type="text" autocomplete="off" spellcheck="false" value="')+esc(cfg.token)+'"></label>'+
       '<p class="pkerr" id="cerr" role="status"></p>'+
       T('<button class="cta" type="button" data-act="csave">Зберегти й перевірити</button>')+
@@ -1373,23 +1409,39 @@
       '<button class="retry'+(LANG==='en'?' on':'')+'" type="button" data-act="lang" data-l="en">English</button></div></div></div>';
     pk.hidden=false;
   }
+  // Код підключення: base64url від {"u": адреса скрипта, "t": ключ}. Приходить посиланням #setup=… (QR з таблиці) або вставкою в ⚙
+  function decodeSetup(code){
+    try{
+      var b=String(code).trim().replace(/^.*#setup=/,'').replace(/-/g,'+').replace(/_/g,'/');while(b.length%4)b+='=';
+      var o=JSON.parse(decodeURIComponent(escape(atob(b))));
+      if(o&&/^https:\/\/script\.google\.com\//.test(o.u)&&o.t)return {url:o.u,token:String(o.t)};
+    }catch(e){}
+    return null;
+  }
   function old(j){return !(+j.version>=NEED_SCRIPT)}
+  // Рекомендована програма у вкладці «Програма» написана під мене — показуємо лише в моїй таблиці
+  var TEMPLATE_URL='https://github.com/svarogrud/gym-log#%D0%BD%D0%BE%D0%B2%D0%B0-%D1%82%D0%B0%D0%B1%D0%BB%D0%B8%D1%86%D1%8F';
+  var MY_SHEET='7b71bac11b00aec9';
+  function rememberSheet(j){if(j&&j.sheet&&cfg.sheet!==j.sheet){cfg.sheet=j.sheet;saveCfg()}}
+  function isMine(){return !!cfg.url&&(!cfg.sheet||cfg.sheet===MY_SHEET)}
   function scriptNote(j){return T('скрипт v')+(j.version||'1–2')}
   // Раз на запуск: якщо скрипт у таблиці старіший за потрібний, кажемо про це
   function checkScript(){
     if(!cfg||!cfg.url)return;
-    api('ping').then(function(j){if(old(j))toast(T('Скрипт у таблиці застарів')+' ('+scriptNote(j)+', '+T('потрібна v')+NEED_SCRIPT+')')},function(){});
+    api('ping').then(function(j){rememberSheet(j);if(old(j))toast(T('Скрипт у таблиці застарів')+' ('+scriptNote(j)+', '+T('потрібна v')+NEED_SCRIPT+')')},function(){});
   }
   function saveSettings(){
     var u=String(document.getElementById('cu').value||'').trim(),t=String(document.getElementById('ct').value||'').trim(),m=document.getElementById('cerr');
     m.className='pkerr';
+    var sc=!/^https?:/.test(u)||/#setup=/.test(u)?decodeSetup(u):null;
+    if(sc){u=sc.url;t=sc.token;document.getElementById('cu').value=u;document.getElementById('ct').value=t}
     if(!/^https:\/\/script\.google\.com\/(a\/[^\/]+\/)?macros\/s\/[^\/]+\/exec$/.test(u)){m.textContent=T('Адреса має виглядати так: https://script.google.com/macros/s/…/exec');return}
     if(!t){m.textContent=T('Вставте ключ, який ви вписали в скрипт.');return}
     cfg={url:u,token:t};saveCfg();
     m.textContent=T('Перевіряю…');
     api('ping').then(function(j){
       m.className='pkerr okc';
-      var sv=scriptNote(j);
+      var sv=scriptNote(j);rememberSheet(j);
       m.textContent=T('З’єднано з таблицею «')+(j.title||'')+'» · '+sv+T('. Завантажую програму…');
       loadProgram().then(function(ok){
         m.textContent=T('З’єднано з таблицею «')+(j.title||'')+'» · '+sv+'.'+(ok?T(' Програму завантажено з вкладки «Програма».'):'');
@@ -1752,6 +1804,12 @@
   function ul(a){return '<ul class="recul">'+a.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul>'}
   function renderPlan(){
     view='plan';cur=null;setTab('plan');
+    if(!isMine()){
+      app.innerHTML='<div class="wh"><div class="l1"><h2>'+T('Програма')+'</h2></div></div>'+
+        '<p class="sync">'+T('Заповніть «Профіль» (вік, мету, досвід, скільки часу маєте, обмеження) і складіть запит: апка збере профіль, вашу програму й підсумок останніх 8 тижнів у готовий текст. Вставте його в будь-який AI-чат — отримаєте розбір і програму під себе.')+'</p>'+
+        '<button class="cta" data-act="prompt">'+T('Скласти запит для AI')+'</button>';
+      window.scrollTo(0,0);return;
+    }
     var h='<div class="wh"><div class="l1"><h2>'+T('Програма')+'</h2></div></div>'+
       '<p class="sync">'+T('Рекомендація під ваш профіль: ті самі 3 дні по черзі, ~75 хв кожен. Лише для інформації — ваша програма в «Тренуванні» не змінюється. Натисніть на вправу, щоб побачити техніку й ваги.')+'</p>'+
       '<div class="sec pks">'+T('Чому так')+'</div>'+ul(REC_TEXT.why);
@@ -2450,6 +2508,13 @@
   document.addEventListener('visibilitychange',function(){if(!document.hidden){autoFinish();syncPending().then(autoImport)}});
   Object.keys(sessions).forEach(function(k){var s=sessions[k];if(s.editing){delete s.editing;if(s._chg){delete s._chg;s.needSheet=true}}});
   autoFinish();
+  (function(){
+    var h=location.hash||'';if(h.indexOf('#setup=')!==0)return;
+    var sc=decodeSetup(h);history.replaceState(null,'',location.pathname+location.search);
+    if(!sc){toast(T('Код підключення пошкоджений'));return}
+    cfg={url:sc.url,token:sc.token};saveCfg();
+    toast(T('Таблицю підключено'));
+  })();
   loadProgram().then(syncPending).then(autoImport).then(loadProfile).then(pushProfile).then(checkScript);
   try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){})}catch(e){}
   if('serviceWorker' in navigator){

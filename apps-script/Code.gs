@@ -1,25 +1,102 @@
 /**
- * Gym Log ↔ Google Sheets.  ВЕРСІЯ СКРИПТА: 7
+ * Gym Log ↔ Google Sheets.  ВЕРСІЯ СКРИПТА: 8
  *
- * Після вставки перевірте: ⚙ в апці → «Зберегти й перевірити» покаже «скрипт v7»,
- * а адреса веб-застосунку в браузері — {"ok":true,"app":"gym-log","version":7}.
+ * Після вставки перевірте: ⚙ в апці → «Зберегти й перевірити» покаже «скрипт v8»,
+ * а адреса веб-застосунку в браузері — {"ok":true,"app":"gym-log","version":8}.
  *
- * Ключ живе в ОКРЕМОМУ файлі проєкту, тож цей файл можна замінювати цілком, нічого не вписуючи:
- *   Apps Script → «+» біля «Файли» → Script → назва Token → вміст одним рядком:
- *   const TOKEN = 'ваш-довгий-ключ';
- * Той самий ключ — в апці (⚙ → «Ключ із скрипта»).
+ * Ключ НЕ в цьому файлі, тож його можна замінювати цілком, нічого не вписуючи.
+ * Ключ створюється сам (меню таблиці «Gym Log → Підключити телефон») і живе у властивостях скрипта.
+ * Старий спосіб теж працює: окремий файл Token.gs з рядком  const TOKEN = 'ваш-ключ';
  *
  * Оновлення: ⚙ в апці → «Скопіювати новий скрипт» → у Code.gs виділити все й вставити → Зберегти →
  * Deploy → Manage deployments → ✏️ → Version: New version → Deploy.
  *
- * Перше встановлення: Розширення → Apps Script, вставити цей файл, створити Token.gs (див. вище),
- * Deploy → New deployment → Web app, Execute as: Me, Who has access: Anyone.
+ * Перше встановлення: Розширення → Apps Script, вставити цей файл, зберегти;
+ * Deploy → New deployment → Web app, Execute as: Me, Who has access: Anyone → Deploy;
+ * оновити таблицю → меню «Gym Log → Підключити телефон» → відсканувати QR телефоном.
  *
  * @OnlyCurrentDoc  скрипт отримує доступ лише до цієї таблиці, а не до всіх ваших файлів
  */
-const SCRIPT_VERSION = 7;     // збільшується з кожною зміною цього файлу
-// TOKEN оголошено в Token.gs (спільна область видимості проєкту Apps Script)
-function token_() { return typeof TOKEN === 'undefined' ? '' : String(TOKEN).trim(); }
+const SCRIPT_VERSION = 8;     // збільшується з кожною зміною цього файлу
+const APP_URL = 'https://svarogrud.github.io/gym-log/';
+// Ключ: TOKEN з Token.gs (якщо є), інакше — згенерований і збережений у властивостях скрипта
+function token_() {
+  const t = typeof TOKEN === 'undefined' ? '' : String(TOKEN).trim();
+  if (t && t.indexOf('ЗАМІНІТЬ') !== 0) return t;
+  return PropertiesService.getScriptProperties().getProperty('TOKEN') || '';
+}
+function ensureToken_() {
+  let t = token_();
+  if (!t) {
+    t = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').slice(0, 40);
+    PropertiesService.getScriptProperties().setProperty('TOKEN', t);
+  }
+  return t;
+}
+// Журнал: «Sheet1», а в новій таблиці — перший аркуш, що не є службовим («Аркуш1» тощо)
+function journal_(ss) {
+  const sh = ss.getSheetByName(SHEET_NAME);
+  if (sh) return sh;
+  const skip = [PROGRAM_NAME, DAYS_NAME, 'Профіль', 'Вага'];
+  return ss.getSheets().filter(s => skip.indexOf(s.getName()) < 0)[0] || null;
+}
+// Короткий відбиток таблиці (не сам ID): апка за ним розрізняє «свою» таблицю
+function sheetHash_(ss) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, ss.getId(), Utilities.Charset.UTF_8)
+    .slice(0, 8).map(b => ('0' + ((b + 256) % 256).toString(16)).slice(-2)).join('');
+}
+
+/** Меню в таблиці. */
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('Gym Log')
+    .addItem('Підключити телефон', 'showConnect')
+    .addItem('Новий ключ (від’єднати всі телефони)', 'resetToken')
+    .addToUi();
+}
+function resetToken() {
+  const ui = SpreadsheetApp.getUi();
+  if (typeof TOKEN !== 'undefined' && String(TOKEN).trim()) { ui.alert('Ключ задано у файлі Token.gs — змініть його там.'); return; }
+  if (ui.alert('Створити новий ключ? Телефони доведеться підключити знову.', ui.ButtonSet.OK_CANCEL) !== ui.Button.OK) return;
+  PropertiesService.getScriptProperties().deleteProperty('TOKEN');
+  showConnect();
+}
+/** Вікно з QR і кодом підключення для апки. */
+function showConnect() {
+  const tok = ensureToken_();
+  let url = '';
+  try { url = ScriptApp.getService().getUrl() || ''; } catch (e) {}
+  if (!/\/exec$/.test(url)) url = PropertiesService.getScriptProperties().getProperty('URL') || '';
+  const t = HtmlService.createTemplate(CONNECT_HTML);
+  t.tok = tok; t.url = url; t.app = APP_URL;
+  SpreadsheetApp.getUi().showModalDialog(t.evaluate().setWidth(420).setHeight(560), 'Gym Log — підключити телефон');
+}
+function rememberUrl(u) { if (/^https:\/\/script\.google\.com\/.*\/exec$/.test(u)) PropertiesService.getScriptProperties().setProperty('URL', u); }
+
+const CONNECT_HTML = `<!doctype html><html><head><meta charset="utf-8">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>body{font:14px/1.45 system-ui,sans-serif;margin:0;color:#14181b}ol{padding-left:18px;margin:0 0 10px}
+input,textarea{width:100%;box-sizing:border-box;font:13px monospace;padding:6px;border:1px solid #bbb;border-radius:6px}
+button{margin-top:8px;padding:8px 12px;border:0;border-radius:6px;background:#ff6a3d;color:#14181b;font-weight:700;cursor:pointer}
+#qr{margin:12px auto;width:200px}#out[hidden]{display:none}small{color:#555}</style></head><body>
+<ol><li>Якщо ще не зробили: <b>Deploy → New deployment</b> → тип <b>Web app</b>, <i>Execute as: Me</i>, <i>Who has access: Anyone</i> → Deploy. Скопіюйте <b>Web app URL</b>.</li>
+<li>Вставте адресу сюди й натисніть «Показати QR».</li>
+<li>Відскануйте QR камерою телефона — апка відкриється вже підключеною. На iPhone: потім «Поділитися → На екран “Додому”», а якщо там знову попросить налаштування — ⚙ → вставте код нижче.</li></ol>
+<input id="u" placeholder="https://script.google.com/macros/s/…/exec" value="<?= url ?>">
+<button onclick="go()">Показати QR</button>
+<div id="out" hidden><div id="qr"></div>
+<small>Код підключення (для ⚙ в апці):</small><textarea id="code" rows="3" readonly onclick="this.select()"></textarea>
+<small>Посилання:</small> <a id="lnk" target="_blank">відкрити апку</a></div>
+<script>
+var TOK=<?!= JSON.stringify(tok) ?>, APP=<?!= JSON.stringify(app) ?>;
+function b64(s){return btoa(unescape(encodeURIComponent(s))).split('+').join('-').split('/').join('_').replace(/=+$/,'')}
+function go(){var u=document.getElementById('u').value.trim();
+ if(u.indexOf('https://script.google.com/')!==0||u.slice(-5)!=='/exec'){alert('Адреса має закінчуватися на /exec');return}
+ google.script.run.rememberUrl(u);
+ var code=b64(JSON.stringify({u:u,t:TOK})),link=APP+'#setup='+code;
+ document.getElementById('out').hidden=false;document.getElementById('code').value=code;document.getElementById('lnk').href=link;
+ var q=document.getElementById('qr');q.innerHTML='';new QRCode(q,{text:link,width:200,height:200,correctLevel:QRCode.CorrectLevel.L});}
+if(document.getElementById('u').value)go();
+</script></body></html>`;
 const SHEET_NAME = 'Sheet1';     // журнал: вправи в рядках, тренування в стовпцях
 const PROGRAM_NAME = 'Програма'; // вправи: назва в журналі, назва в апці, тип, дні, підходи, повтори, вага, примітка, ID, медіа
 const DAYS_NAME = 'Дні';         // дні (порядок рядків = порядок в апці): №, назва, опис, колір, іконка, порядок вправ
@@ -37,19 +114,19 @@ function doPost(e) {
     return json({ ok: false, error: 'bad_json' });
   }
   const tok = token_();
-  if (!tok || tok.indexOf('ЗАМІНІТЬ') === 0) return json({ ok: false, error: 'no_token' });
+  if (!tok) return json({ ok: false, error: 'no_token' });
   if (req.token !== tok) return json({ ok: false, error: 'bad_token' });
 
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const sh = ss.getSheetByName(SHEET_NAME);
-    if (!sh) return json({ ok: false, error: 'no_sheet', message: 'Немає аркуша «' + SHEET_NAME + '»' });
+    const sh = journal_(ss);
+    if (!sh) return json({ ok: false, error: 'no_sheet', message: 'Немає аркуша журналу' });
 
     switch (req.action) {
       case 'ping':
-        return json({ ok: true, title: ss.getName(), version: SCRIPT_VERSION });
+        return json({ ok: true, title: ss.getName(), version: SCRIPT_VERSION, sheet: sheetHash_(ss) });
       case 'read': {
         // Значення так, як їх видно в таблиці, і колір заливки кожної клітинки
         // lastCols: лише колонка A і останні N стовпців (для автооновлення); offset — скільки стовпців пропущено
@@ -208,11 +285,12 @@ function initProgram(ss, req) {
   }
   if (!ss.getSheetByName(PROGRAM_NAME)) {
     const p = ss.insertSheet(PROGRAM_NAME);
-    const rows = [req.progHead].concat(req.ex || []);
-    p.getRange(1, 1, rows.length, 9).setNumberFormat('@').setValues(rows);
-    p.getRange(1, 1, 1, 9).setFontWeight('bold');
+    const w = req.progHead.length;
+    const rows = [req.progHead].concat(req.ex || []).map(r => { r = r.slice(0, w); while (r.length < w) r.push(''); return r; });
+    p.getRange(1, 1, rows.length, w).setNumberFormat('@').setValues(rows);
+    p.getRange(1, 1, 1, w).setFontWeight('bold');
     p.setFrozenRows(1);
-    p.autoResizeColumns(1, 9);
+    p.autoResizeColumns(1, w);
   }
   return { ok: true };
 }
