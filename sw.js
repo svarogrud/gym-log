@@ -1,7 +1,7 @@
 // Gym Log service worker.
 // App files: network first (always the newest version when online), cache as the offline fallback.
 // Fonts: cache first.
-const CACHE = 'gym-log-v41';
+const CACHE = 'gym-log-v42';
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'anim.js', 'exinfo.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
@@ -23,7 +23,8 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return; // Apps Script calls go straight to the network
   const url = new URL(req.url);
-  const isFont = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
+  const isFont = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com' ||
+    (url.hostname === 'www.gstatic.com' && url.pathname.indexOf('/firebasejs/') === 0); // шрифти й Firebase SDK: кеш спершу
   if (url.origin !== self.location.origin && !isFont) return;
 
   if (isFont) {

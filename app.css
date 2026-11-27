@@ -345,3 +345,5 @@ select.in{appearance:auto}
 .brand .ver{font-family:var(--f-body,inherit);font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted);vertical-align:middle}
 .pfs .lnk{background:none;border:0;padding:0;color:var(--accent);font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
 .pfe{color:var(--accent)}
+.cmail{margin-top:10px}.cmail summary{cursor:pointer;color:var(--accent);font-weight:600;padding:4px 0}
+.cmail label{display:block;margin-top:8px}

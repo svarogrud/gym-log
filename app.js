@@ -1,12 +1,38 @@
 (function(){
   'use strict';
-  var APP_VERSION='41';
+  var APP_VERSION='42';
   var NEED_SCRIPT=8; // має збігатися з SCRIPT_VERSION у apps-script/Code.gs
   // Мова інтерфейсу: українська або англійська (⚙ → Мова). За замовчуванням — мова телефона.
   var LANG='uk';
   try{LANG=localStorage.getItem('gym.lang.v1')||((navigator.language||'').toLowerCase().indexOf('uk')===0?'uk':'en')}catch(e){LANG=(navigator.language||'').toLowerCase().indexOf('uk')===0?'uk':'en'}
   var LOC=LANG==='en'?'en-GB':'uk-UA';
   var EN={
+"Акаунт": "Account",
+"Ви увійшли як ": "Signed in as ",
+"Синхронізовано о ": "Synced at ",
+"Вийти": "Sign out",
+"Тренування з цього пристрою буде прибрано — вони лишаються в акаунті й повернуться, коли ввійдете знову.": "Workouts will be removed from this device — they stay in your account and come back when you sign in again.",
+"Так, вийти": "Yes, sign out",
+"Увійдіть, щоб тренування зберігались у хмарі й були на всіх ваших пристроях.": "Sign in to keep your workouts in the cloud and on all your devices.",
+"Увійти через Google": "Sign in with Google",
+"Увійти поштою": "Sign in with email",
+"Пароль": "Password",
+"Увійти": "Sign in",
+"Створити акаунт": "Create account",
+"Вікно входу закрито.": "The sign-in window was closed.",
+"Браузер заблокував вікно входу — спробуйте ще раз або увійдіть поштою.": "The browser blocked the sign-in window — try again or sign in with email.",
+"Неправильний пароль.": "Wrong password.",
+"Неправильна пошта або пароль.": "Wrong email or password.",
+"Такого акаунта немає — натисніть «Створити акаунт».": "No such account — tap “Create account”.",
+"Такий акаунт уже є — натисніть «Увійти».": "This account already exists — tap “Sign in”.",
+"Пароль закороткий (мінімум 6 символів).": "Password too short (at least 6 characters).",
+"Перевірте пошту.": "Check the email.",
+"Немає інтернету.": "No internet.",
+"Тут вхід через Google не працює — увійдіть поштою.": "Google sign-in doesn't work here — sign in with email.",
+"Налаштування": "Settings",
+"Google-таблиця (необов’язково)": "Google Sheet (optional)",
+"Увійдіть в акаунт": "Sign in",
+"Щоб тренування зберігались у хмарі й були на всіх пристроях": "To keep workouts in the cloud and on all devices",
 "Не синхронізовано: ": "Not synced: ",
 "Є зміни, ще не відправлені в таблицю.": "There are changes not yet sent to the sheet.",
 "Синхронізовано з таблицею о ": "Synced with the sheet at ",
@@ -690,7 +716,7 @@
   var app=document.getElementById('app'), pk=document.getElementById('picker');
 
   function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
-  function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+  function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}if(CLOUD_KEYS&&cs&&(CLOUD_KEYS[k]||k===LS))cloudDirty(k)}
   try{sessions=JSON.parse(lsGet(LS)||'{}')||{}}catch(e){sessions={}}
   // Власні вправи: живуть в EX поряд зі стандартними
   try{custom=JSON.parse(lsGet(LSL)||'{}')||{}}catch(e){custom={}}
@@ -1161,7 +1187,8 @@
     var open=null;
     Object.keys(sessions).forEach(function(k){var s=sessions[k];if(s.date===today&&!s.finished&&(!open||s.updated>open.updated))open=s});
     var h='<div class="top"><div class="tt"><h1 class="brand">Gym Log <small class="ver">v'+APP_VERSION+'</small></h1><div class="date">'+new Date().toLocaleDateString(LOC,{weekday:'long',day:'numeric',month:'long'})+T('</div></div><button class="gear" data-act="cfg" aria-label="Налаштування таблиці">⚙</button></div>');
-    if(!cfg.url)h+=T('<button class="resume" data-act="cfg"><div><b>Підключіть таблицю</b><div class="tag">Щоб підтягнути історію й зберігати резервну копію</div></div><span>Налаштувати</span></button>')+
+    if(FB_CONFIG&&!cloudOn()&&!cfg.url)h+='<button class="resume" data-act="cfg"><div><b>'+T('Увійдіть в акаунт')+'</b><div class="tag">'+T('Щоб тренування зберігались у хмарі й були на всіх пристроях')+'</div></div><span>'+T('Увійти')+'</span></button>';
+    else if(!cfg.url&&!FB_CONFIG)h+=T('<button class="resume" data-act="cfg"><div><b>Підключіть таблицю</b><div class="tag">Щоб підтягнути історію й зберігати резервну копію</div></div><span>Налаштувати</span></button>')+
       '<p class="sync">'+T('Нова таблиця: зробіть копію шаблону, у меню таблиці «Gym Log → Підключити телефон» — і відскануйте QR або вставте код у ⚙.')+' <a href="'+TEMPLATE_URL+'" target="_blank" rel="noopener">'+T('Як почати')+'</a></p>';
     if(bkFocus&&sessions[bkFocus])h+='<div id="bkbox" class="bkbox" data-key="'+bkFocus+'">'+bkInner(sessions[bkFocus])+'</div>';
     if(open){
@@ -1400,7 +1427,8 @@
 
   /* ---------- settings ---------- */
   function openSettings(){
-    pk.innerHTML=T('<div class="pkp" role="dialog" aria-label="Налаштування таблиці"><div class="pkh"><h2>Таблиця</h2><button class="back" data-act="pclose" aria-label="Закрити">×</button></div>')+
+    pk.innerHTML=T('<div class="pkp" role="dialog" aria-label="Налаштування таблиці"><div class="pkh"><h2>Таблиця</h2><button class="back" data-act="pclose" aria-label="Закрити">×</button></div>').replace(/<h2>[^<]*<\/h2>/,'<h2>'+T('Налаштування')+'</h2>')+acctHTML()+
+      (FB_CONFIG?'<div class="sec" style="margin-top:14px">'+T('Google-таблиця (необов’язково)')+'</div>':'')+
       T('<div class="pkf"><label for="cu">Адреса скрипта або код підключення<input class="in" id="cu" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" value="')+esc(cfg.url)+'"></label>'+
       T('<label for="ct">Ключ із скрипта<input class="in" id="ct" type="text" autocomplete="off" spellcheck="false" value="')+esc(cfg.token)+'"></label>'+
       '<p class="pkerr" id="cerr" role="status"></p>'+
@@ -2276,6 +2304,7 @@
       openSession(s);
     }else if(act==='begin'){beginDraft(true)}
     else if(act==='pfsync'){pfSync.err='';var sb=b;sb.disabled=true;sb.textContent=T('Синхронізую…');syncProfile().then(function(){if(view==='me')renderMe()})}
+    else if(act==='cgoogle'||act==='cmail'||act==='csync'||act==='cout'||act==='cout2')cloudAct(act,b);
     else if(act==='logmore'){logN+=5;renderLog()}
     else if(act==='open'){
       var s2=sessions[b.getAttribute('data-key')];if(s2)openSession(s2);
@@ -2528,6 +2557,164 @@
   window.addEventListener('online',function(){loadProgram().then(syncPending).then(autoImport).then(syncProfile)});
   document.addEventListener('visibilitychange',function(){if(!document.hidden){autoFinish();syncPending().then(autoImport).then(syncProfile)}});
   Object.keys(sessions).forEach(function(k){var s=sessions[k];if(s.editing){delete s.editing;if(s._chg){delete s._chg;s.needSheet=true}}});
+  /* ---------- хмара: Firebase (вхід через Google або пошту; у кожного свої дані) ----------
+     Дані, як і раніше, живуть на телефоні (localStorage); хмара — їхня копія і синхронізація між пристроями.
+     users/{uid}/s/{ключ тренування} = {j: JSON тренування, u: коли змінено, del?: видалено}
+     users/{uid}/kv/{назва}          = {j: JSON налаштування, u: коли змінено}  — бібліотека вправ, дні, порядок, нотатки, профіль, відпочинок */
+  var FB_CONFIG=null; // заповнюється налаштуваннями проєкту Firebase
+  var CLOUD_KEYS={'gym.lib.v1':'lib','gym.exdays.v1':'exdays','gym.order.v1':'order','gym.exnote.v1':'exnote','gym.profile.v1':'profile','gym.rest.v1':'rest'};
+  var LSCS='gym.cloud.v1';
+  var cs={uid:'',email:'',pulled:0,pushed:{},kvat:{},at:0,err:''};
+  try{var cs0=JSON.parse(lsGet(LSCS)||'{}');if(cs0&&typeof cs0==='object')Object.keys(cs0).forEach(function(k){cs[k]=cs0[k]})}catch(e){}
+  function saveCs(){try{localStorage.setItem(LSCS,JSON.stringify(cs))}catch(e){}}
+  var fb=null,fbUser=null,fbLoading=null,cloudBusy=false,cloudAgain=false,cloudT=null,cloudMuted=false;
+  function cloudOn(){return !!(fbUser&&cs.uid===fbUser.uid)}
+  function cloudDirty(k){
+    if(cloudMuted)return;
+    if(CLOUD_KEYS[k]){cs.kvat[CLOUD_KEYS[k]]=Date.now();saveCs()}
+    if(!cloudOn())return;
+    clearTimeout(cloudT);cloudT=setTimeout(cloudSync,2500);
+  }
+  function loadScript(src){return new Promise(function(ok,no){var s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=function(){no(new Error('load'))};document.head.appendChild(s)})}
+  function fbInit(){
+    if(!FB_CONFIG)return Promise.reject(new Error('no_config'));
+    if(fbLoading)return fbLoading;
+    var V='https://www.gstatic.com/firebasejs/10.12.2/';
+    fbLoading=loadScript(V+'firebase-app-compat.js').then(function(){return Promise.all([loadScript(V+'firebase-auth-compat.js'),loadScript(V+'firebase-firestore-compat.js')])}).then(function(){
+      var app=firebase.initializeApp(FB_CONFIG);fb={auth:firebase.auth(),db:firebase.firestore()};
+      return new Promise(function(ok){
+        var first=true;
+        fb.auth.onAuthStateChanged(function(u){
+          fbUser=u||null;
+          if(u&&cs.uid!==u.uid)adoptAccount(u);
+          if(u){cs.email=u.email||'';saveCs()}
+          if(first){first=false;ok()}else{if(u)cloudSync();rerenderCloud()}
+        });
+      });
+    });
+    fbLoading.catch(function(){fbLoading=null});
+    return fbLoading;
+  }
+  // Новий акаунт на цьому пристрої. Якщо тут були дані іншого акаунта — прибираємо їх (вони в його хмарі);
+  // якщо даних нічиїх (до появи хмари) — вони переїдуть у цей акаунт.
+  function adoptAccount(u){
+    if(cs.uid&&cs.uid!==u.uid)wipeLocal();
+    else Object.keys(CLOUD_KEYS).forEach(function(k){var nm=CLOUD_KEYS[k];if(lsGet(k)!=null&&!cs.kvat[nm])cs.kvat[nm]=1});
+    cs.uid=u.uid;cs.pulled=0;cs.pushed={};saveCs();
+  }
+  function wipeLocal(){
+    cloudMuted=true;
+    [LS].concat(Object.keys(CLOUD_KEYS)).forEach(function(k){try{localStorage.removeItem(k)}catch(e){}});
+    cloudMuted=false;sessions={};cs.kvat={};
+  }
+  function userRef(){return fb.db.collection('users').doc(fbUser.uid)}
+  // Синхронізація: спершу забираємо новіше з хмари, потім відправляємо своє
+  function cloudSync(){
+    if(!cloudOn()||navigator.onLine===false)return Promise.resolve();
+    if(cloudBusy){cloudAgain=true;return Promise.resolve()}
+    cloudBusy=true;clearTimeout(cloudT);
+    var reload=false,changed=false,started=Date.now(),snap=null;
+    var ref=userRef();
+    return ref.collection('s').where('u','>',cs.pulled||0).get().then(function(q){
+      q.forEach(function(doc){
+        var r=doc.data(),k=doc.id;if(!r||!r.u)return;
+        if(view==='workout'&&cur&&cur.key===k)return;
+        var loc=sessions[k];
+        if(r.del){if(loc&&(loc.updated||0)<=r.u){delete sessions[k];changed=true}cs.pushed[k]=r.u;return}
+        if(!loc||(loc.updated||0)<r.u){try{sessions[k]=JSON.parse(r.j);changed=true;cs.pushed[k]=r.u}catch(e){}}
+      });
+      return ref.collection('kv').get();
+    }).then(function(q){
+      q.forEach(function(doc){
+        var r=doc.data(),name=doc.id,key=Object.keys(CLOUD_KEYS).filter(function(k){return CLOUD_KEYS[k]===name})[0];
+        if(!key||!r||!r.u)return;
+        if((cs.kvat[name]||0)<r.u){cloudMuted=true;try{localStorage.setItem(key,r.j)}catch(e){}cloudMuted=false;cs.kvat[name]=r.u;cs.kvat['_'+name]=r.u;reload=true}
+      });
+      if(changed){cloudMuted=true;saveLocal();cloudMuted=false}
+      cs.pulled=started-60000;saveCs();
+      // відправка: змінені й видалені тренування, змінені налаштування
+      snap=JSON.stringify({p:cs.pushed,k:cs.kvat});
+      var b=fb.db.batch(),n=0;
+      Object.keys(sessions).forEach(function(k){
+        var s=sessions[k];if(s.draft)return;var u=s.updated||s.finished||s.started||1;
+        if(cs.pushed[k]===u||n>=400)return;
+        b.set(ref.collection('s').doc(k),{j:JSON.stringify(s),u:u});cs.pushed[k]=u;n++;
+      });
+      Object.keys(cs.pushed).forEach(function(k){
+        if(sessions[k]||n>=400)return;var u=Date.now();
+        b.set(ref.collection('s').doc(k),{del:true,u:u});delete cs.pushed[k];n++;
+      });
+      Object.keys(CLOUD_KEYS).forEach(function(key){
+        var name=CLOUD_KEYS[key],at=cs.kvat[name];if(!at||cs.kvat['_'+name]===at||n>=400)return;
+        var v=lsGet(key);if(v==null)return;
+        b.set(ref.collection('kv').doc(name),{j:v,u:at});cs.kvat['_'+name]=at;n++;
+      });
+      if(n>=400)cloudAgain=true;
+      return n?b.commit():null;
+    }).then(function(){
+      cs.at=Date.now();cs.err='';saveCs();cloudBusy=false;
+      if(reload&&view!=='workout'){location.reload();return}
+      if(changed)rerenderCloud();
+      if(cloudAgain){cloudAgain=false;return cloudSync()}
+      if(view==='me'||!pk.hidden)rerenderCloud();
+    }).catch(function(e){
+      cloudBusy=false;cs.err=(e&&(e.code||e.message))||'error';saveCs();
+      // невідправлене відправиться наступного разу: повертаємо позначки «відправлено» до спроби
+      if(snap){var o=JSON.parse(snap);cs.pushed=o.p;cs.kvat=o.k}saveCs();
+      rerenderCloud();
+    });
+  }
+  function rerenderCloud(){
+    if(!pk.hidden&&document.getElementById('acct')){document.getElementById('acct').outerHTML=acctHTML();return}
+    if(view==='home')renderHome();else if(view==='log')renderLog();else if(view==='me')renderMe();
+  }
+  function acctHTML(){
+    if(!FB_CONFIG)return '<div id="acct"></div>';
+    var h='<div class="pkf upd" id="acct"><div class="sec">'+T('Акаунт')+'</div>';
+    if(cloudOn()){
+      h+='<p class="sync">'+T('Ви увійшли як ')+'<b>'+esc(cs.email||'—')+'</b>. '+
+        (cs.err?'<span class="pfe">'+T('Не синхронізовано: ')+esc(cs.err)+'</span>':cs.at?T('Синхронізовано о ')+new Date(cs.at).toLocaleTimeString(LOC,{hour:'2-digit',minute:'2-digit'})+'.':'')+'</p>'+
+        '<div class="langs"><button class="retry" type="button" data-act="csync">'+T('Синхронізувати')+'</button>'+
+        '<button class="retry" type="button" data-act="cout">'+T('Вийти')+'</button></div>'+
+        '<p class="sync" id="coutq" hidden>'+T('Тренування з цього пристрою буде прибрано — вони лишаються в акаунті й повернуться, коли ввійдете знову.')+' <button class="lnk" data-act="cout2">'+T('Так, вийти')+'</button></p>';
+    } else {
+      h+='<p class="sync">'+T('Увійдіть, щоб тренування зберігались у хмарі й були на всіх ваших пристроях.')+'</p>'+
+        '<button class="cta" type="button" data-act="cgoogle">'+T('Увійти через Google')+'</button>'+
+        '<details class="cmail"><summary>'+T('Увійти поштою')+'</summary>'+
+        '<label for="cem">Email<input class="in" id="cem" type="email" autocomplete="username"></label>'+
+        '<label for="cpw">'+T('Пароль')+'<input class="in" id="cpw" type="password" autocomplete="current-password"></label>'+
+        '<div class="langs"><button class="retry" type="button" data-act="cmail" data-new="0">'+T('Увійти')+'</button><button class="retry" type="button" data-act="cmail" data-new="1">'+T('Створити акаунт')+'</button></div></details>'+
+        '<p class="pkerr" id="cerr2" role="status"></p>';
+    }
+    return h+'</div>';
+  }
+  function authErr(e){
+    var c=(e&&e.code)||'';
+    var m={'auth/popup-closed-by-user':'Вікно входу закрито.','auth/popup-blocked':'Браузер заблокував вікно входу — спробуйте ще раз або увійдіть поштою.',
+      'auth/wrong-password':'Неправильний пароль.','auth/invalid-credential':'Неправильна пошта або пароль.','auth/user-not-found':'Такого акаунта немає — натисніть «Створити акаунт».',
+      'auth/email-already-in-use':'Такий акаунт уже є — натисніть «Увійти».','auth/weak-password':'Пароль закороткий (мінімум 6 символів).','auth/invalid-email':'Перевірте пошту.',
+      'auth/network-request-failed':'Немає інтернету.','auth/operation-not-supported-in-this-environment':'Тут вхід через Google не працює — увійдіть поштою.'}[c];
+    var el=document.getElementById('cerr2');if(el)el.textContent=m?T(m):(c||String(e&&e.message||e));
+  }
+  function cloudAct(act,b){
+    if(act==='cgoogle'){
+      fbInit().then(function(){return fb.auth.signInWithPopup(new firebase.auth.GoogleAuthProvider())}).catch(authErr);
+    } else if(act==='cmail'){
+      var em=(document.getElementById('cem').value||'').trim(),pw=document.getElementById('cpw').value||'';
+      fbInit().then(function(){return b.getAttribute('data-new')==='1'?fb.auth.createUserWithEmailAndPassword(em,pw):fb.auth.signInWithEmailAndPassword(em,pw)}).catch(authErr);
+    } else if(act==='csync'){b.disabled=true;b.textContent=T('Синхронізую…');cloudSync().then(rerenderCloud)}
+    else if(act==='cout'){var q=document.getElementById('coutq');if(q)q.hidden=false}
+    else if(act==='cout2'){
+      b.disabled=true;
+      cloudSync().then(function(){return fb.auth.signOut()}).then(function(){wipeLocal();cs={uid:'',email:'',pulled:0,pushed:{},kvat:{},at:0,err:''};saveCs();location.reload()});
+    }
+  }
+  if(FB_CONFIG){
+    fbInit().then(function(){if(cloudOn())return cloudSync()}).then(function(){if(view==='home')renderHome()},function(){});
+    window.addEventListener('online',function(){cloudSync()});
+    document.addEventListener('visibilitychange',function(){if(!document.hidden)cloudSync()});
+  }
+
   autoFinish();
   (function(){
     var h=location.hash||'';if(h.indexOf('#setup=')!==0)return;
