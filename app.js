@@ -1,6 +1,6 @@
 (function(){
   'use strict';
-  var APP_VERSION='46';
+  var APP_VERSION='47';
   var NEED_SCRIPT=8; // має збігатися з SCRIPT_VERSION у apps-script/Code.gs
   // Мова інтерфейсу: українська або англійська (⚙ → Мова). За замовчуванням — мова телефона.
   var LANG='uk';
@@ -548,6 +548,15 @@
     arms:'<rect x="4.2" y="10" width="2.5" height="5.2" rx="1.25"/><rect x="17.3" y="10" width="2.5" height="5.2" rx="1.25"/><rect x="3.6" y="15.8" width="2.3" height="5" rx="1.15"/><rect x="18.1" y="15.8" width="2.3" height="5" rx="1.15"/>',
     legs:'<rect x="8.2" y="19.3" width="3.4" height="6.6" rx="1.5"/><rect x="12.4" y="19.3" width="3.4" height="6.6" rx="1.5"/><rect x="8.5" y="26.6" width="2.9" height="5" rx="1.3"/><rect x="12.6" y="26.6" width="2.9" height="5" rx="1.3"/>'
   };
+  // Жіночий силует (Профіль → Стать: жінка): хвостик, вужчі плечі й талія, ширші стегна
+  var BODY_F={
+    head:'<circle cx="12" cy="3.6" r="2.3"/><path d="M13.6 1.6c2.2.1 3.3 1.9 2.9 4.2-.2 1.3-.9 2.2-1.8 2.5.6-1.2.7-2.7.1-3.9-.3-.9-.7-1.6-1.2-2.8z"/>',
+    sh:'<circle cx="7.5" cy="8.4" r="1.6"/><circle cx="16.5" cy="8.4" r="1.6"/>',
+    chest:'<path d="M8.3 7.4h7.4l.4 3.2-1 3.1H8.9l-1-3.1z"/>',
+    abs:'<rect x="9.1" y="14.3" width="5.8" height="3.7" rx="1"/>',
+    arms:'<rect x="5.2" y="10.1" width="2" height="5" rx="1"/><rect x="16.8" y="10.1" width="2" height="5" rx="1"/><rect x="4.7" y="15.7" width="1.9" height="4.8" rx=".95"/><rect x="17.4" y="15.7" width="1.9" height="4.8" rx=".95"/>',
+    legs:'<path d="M8.4 18.5h7.2l1.4 2.6H7z"/><rect x="7.6" y="19.6" width="4" height="6.4" rx="1.9"/><rect x="12.4" y="19.6" width="4" height="6.4" rx="1.9"/><rect x="8.4" y="26.7" width="2.7" height="5" rx="1.25"/><rect x="12.9" y="26.7" width="2.7" height="5" rx="1.25"/>'
+  };
   var ZONES={'ноги':'legs','ніг':'legs','legs':'legs','плечі':'sh','плечей':'sh','shoulders':'sh','спина':'chest','back':'chest',
     'груди':'chest','chest':'chest','руки':'arms','рука':'arms','біцепс':'arms','трицепс':'arms','arms':'arms','прес':'abs','abs':'abs','core':'abs'};
   var GEAR={
@@ -561,9 +570,10 @@
     if(!words.length)return '';
     var zones=words.map(function(w){return ZONES[w]});
     if(zones.every(Boolean)){
-      return '<svg class="body" viewBox="0 0 24 32" aria-hidden="true">'+Object.keys(BODY).map(function(k){
+      var B=(typeof PF==='object'&&PF&&PF.sex==='f')?BODY_F:BODY;
+      return '<svg class="body" viewBox="0 0 24 32" aria-hidden="true">'+Object.keys(B).map(function(k){
         // незадіяні зони — нейтральні сірі, щоб силует читався на будь-якому фоні
-        return zones.indexOf(k)>=0?'<g fill="currentColor">'+BODY[k]+'</g>':'<g fill="var(--muted)" opacity=".4">'+BODY[k]+'</g>'}).join('')+'</svg>';
+        return zones.indexOf(k)>=0?'<g fill="currentColor">'+B[k]+'</g>':'<g fill="var(--muted)" opacity=".4">'+B[k]+'</g>'}).join('')+'</svg>';
     }
     if(words.length===1&&GEAR[words[0]])return '<svg class="gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+GEAR[words[0]]+'</svg>';
     return '';
