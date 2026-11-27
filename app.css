@@ -343,3 +343,5 @@ select.in{appearance:auto}
 .lgd{text-align:center;color:var(--muted);padding:8px 0!important}
 .lgsep td{padding-bottom:10px!important;border-bottom:1px dashed var(--line)}
 .brand .ver{font-family:var(--f-body,inherit);font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted);vertical-align:middle}
+.pfs .lnk{background:none;border:0;padding:0;color:var(--accent);font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
+.pfe{color:var(--accent)}

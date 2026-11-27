@@ -1,12 +1,19 @@
 (function(){
   'use strict';
-  var APP_VERSION='40';
+  var APP_VERSION='41';
   var NEED_SCRIPT=8; // має збігатися з SCRIPT_VERSION у apps-script/Code.gs
   // Мова інтерфейсу: українська або англійська (⚙ → Мова). За замовчуванням — мова телефона.
   var LANG='uk';
   try{LANG=localStorage.getItem('gym.lang.v1')||((navigator.language||'').toLowerCase().indexOf('uk')===0?'uk':'en')}catch(e){LANG=(navigator.language||'').toLowerCase().indexOf('uk')===0?'uk':'en'}
   var LOC=LANG==='en'?'en-GB':'uk-UA';
   var EN={
+"Не синхронізовано: ": "Not synced: ",
+"Є зміни, ще не відправлені в таблицю.": "There are changes not yet sent to the sheet.",
+"Синхронізовано з таблицею о ": "Synced with the sheet at ",
+"Ще не синхронізовано.": "Not synced yet.",
+"Синхронізувати": "Sync",
+"Синхронізую…": "Syncing…",
+"Профіль зберігається лише на цьому пристрої — підключіть таблицю (⚙ на головному), щоб він був і на інших.": "The profile is stored only on this device — connect a sheet (⚙ on the home screen) to have it on other devices too.",
 "Заповніть «Профіль» (вік, мету, досвід, скільки часу маєте, обмеження) і складіть запит: апка збере профіль, вашу програму й підсумок останніх 8 тижнів у готовий текст. Вставте його в будь-який AI-чат — отримаєте розбір і програму під себе.": "Fill in your Profile (age, goal, experience, time, limitations) and build the prompt: the app puts your profile, program and the last 8 weeks into ready text. Paste it into any AI chat to get a review and a program for you.",
 "Адреса скрипта або код підключення": "Script URL or connection code",
 "Нова таблиця: зробіть копію шаблону, у меню таблиці «Gym Log → Підключити телефон» — і відскануйте QR або вставте код у ⚙.": "New sheet: make a copy of the template, then in the sheet menu Gym Log → Connect phone scan the QR or paste the code in ⚙.",
@@ -1673,21 +1680,28 @@
     var rows=PF_FIELDS.map(function(f){return [f[0],f[1],String(PF[f[0]]||'')]});
     rows.push(['at','Оновлено',String(PF.at||'')]);
     var ws=PF.weights.slice().sort(function(a,b){return a.d<b.d?-1:1}).map(function(x){return [x.d,String(x.kg),x.waist?String(x.waist):'']});
-    return api('saveProfile',{rows:rows,weights:ws}).then(function(){PF.pending=false;lsSet(LSPF,JSON.stringify(PF));return true},function(){return false});
+    return api('saveProfile',{rows:rows,weights:ws}).then(function(){PF.pending=false;pfOk();return true},function(e){pfErr(e);return false});
   }
+  // стан синхронізації профілю — видно у вкладці «Профіль»
+  var pfSync={at:0,err:''};
+  function pfOk(){pfSync={at:Date.now(),err:''};lsSet(LSPF,JSON.stringify(PF));if(view==='me')renderMe()}
+  function pfErr(e){pfSync.err=errText(e);if(view==='me')renderMe()}
+  // спершу відправити своє (якщо є невідправлене), потім підтягнути новіше з таблиці
+  function syncProfile(){return pushProfile().then(loadProfile)}
   function loadProfile(){
     if(!cfg.url||navigator.onLine===false)return Promise.resolve(false);
     return api('readProfile').then(function(j){
       if(!j||!j.rows)return false;
       var r={};(j.rows||[]).forEach(function(x){r[x[0]]=x[2]});
       var remoteAt=parseInt(r.at,10)||0;
-      if(PF.pending||remoteAt<=(PF.at||0))return false;
+      if(!PF.pending)pfSync={at:Date.now(),err:''};
+      if(PF.pending||remoteAt<=(PF.at||0)){if(view==='me')renderMe();return false}
       PF_FIELDS.forEach(function(f){PF[f[0]]=r[f[0]]||''});
       PF.weights=(j.weights||[]).map(function(x){return {d:String(x[0]),kg:parseFloat(String(x[1]).replace(',','.')),waist:x[2]?parseFloat(String(x[2]).replace(',','.')):''}}).filter(function(x){return /^\d{4}-\d\d-\d\d$/.test(x.d)&&!isNaN(x.kg)});
       PF.at=remoteAt;PF.pending=false;lsSet(LSPF,JSON.stringify(PF));
       if(view==='me')renderMe();
       return true;
-    },function(){return false});
+    },function(e){pfErr(e);return false});
   }
   function sel(id,list,v){return '<select class="in" id="'+id+'">'+list.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===(v||'')?' selected':'')+'>'+esc(T(o[1]))+'</option>'}).join('')+'</select>'}
   function renderMe(){
@@ -1695,6 +1709,12 @@
     var lw=lastWeight(),age=ageOf(PF.birth),h=parseFloat(PF.height),bmi=lw&&h?lw.kg/Math.pow(h/100,2):null;
     var m1=weightAgo(30),m3=weightAgo(90);
     var html='<div class="wh"><div class="l1"><h2>'+T('Профіль')+'</h2></div></div>';
+    if(cfg.url){
+      var st=pfSync.err?'<span class="pfe">'+T('Не синхронізовано: ')+esc(pfSync.err)+'</span>':
+        PF.pending?T('Є зміни, ще не відправлені в таблицю.'):
+        pfSync.at?T('Синхронізовано з таблицею о ')+new Date(pfSync.at).toLocaleTimeString(LOC,{hour:'2-digit',minute:'2-digit'})+'.':T('Ще не синхронізовано.');
+      html+='<p class="sync pfs">'+st+' <button class="lnk" data-act="pfsync">'+T('Синхронізувати')+'</button></p>';
+    } else html+='<p class="sync">'+T('Профіль зберігається лише на цьому пристрої — підключіть таблицю (⚙ на головному), щоб він був і на інших.')+'</p>';
     html+='<div class="stats">'+
       '<div><span>'+T('Вага')+'</span><b class="num">'+(lw?fw(lw.kg):'—')+'</b><small>'+(lw?T('кг')+' · '+fmtDate(lw.d):T('не записано'))+'</small></div>'+
       '<div><span>'+T('За 30 днів')+'</span><b class="num">'+(lw&&m1?((lw.kg-m1.kg>0?'+':'')+fw(Math.round((lw.kg-m1.kg)*10)/10)):'—')+'</b><small>'+T('кг')+'</small></div>'+
@@ -2255,6 +2275,7 @@
       }
       openSession(s);
     }else if(act==='begin'){beginDraft(true)}
+    else if(act==='pfsync'){pfSync.err='';var sb=b;sb.disabled=true;sb.textContent=T('Синхронізую…');syncProfile().then(function(){if(view==='me')renderMe()})}
     else if(act==='logmore'){logN+=5;renderLog()}
     else if(act==='open'){
       var s2=sessions[b.getAttribute('data-key')];if(s2)openSession(s2);
@@ -2504,8 +2525,8 @@
     var t=e.changedTouches[0],dx=t.clientX-tx,dy=t.clientY-ty;tx=null;
     if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)calShift(dx<0?1:-1);
   },{passive:true});
-  window.addEventListener('online',function(){loadProgram().then(syncPending).then(autoImport)});
-  document.addEventListener('visibilitychange',function(){if(!document.hidden){autoFinish();syncPending().then(autoImport)}});
+  window.addEventListener('online',function(){loadProgram().then(syncPending).then(autoImport).then(syncProfile)});
+  document.addEventListener('visibilitychange',function(){if(!document.hidden){autoFinish();syncPending().then(autoImport).then(syncProfile)}});
   Object.keys(sessions).forEach(function(k){var s=sessions[k];if(s.editing){delete s.editing;if(s._chg){delete s._chg;s.needSheet=true}}});
   autoFinish();
   (function(){
@@ -2515,7 +2536,7 @@
     cfg={url:sc.url,token:sc.token};saveCfg();
     toast(T('Таблицю підключено'));
   })();
-  loadProgram().then(syncPending).then(autoImport).then(loadProfile).then(pushProfile).then(checkScript);
+  loadProgram().then(syncPending).then(autoImport).then(syncProfile).then(checkScript);
   try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){})}catch(e){}
   if('serviceWorker' in navigator){
     var hadCtl=!!navigator.serviceWorker.controller;
