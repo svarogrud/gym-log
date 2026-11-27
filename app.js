@@ -1,6 +1,6 @@
 (function(){
   'use strict';
-  var APP_VERSION='38';
+  var APP_VERSION='39';
   var NEED_SCRIPT=7; // має збігатися з SCRIPT_VERSION у apps-script/Code.gs
   // Мова інтерфейсу: українська або англійська (⚙ → Мова). За замовчуванням — мова телефона.
   var LANG='uk';
@@ -1550,7 +1550,7 @@
   var tabsEl=document.getElementById('tabs');
   // Журнал як у таблиці, але простіше: стовпці — тренування (старіші ліворуч), зверху рядки вправ,
   // що повторюються в різних днях (вирівняні, «—» де не було), нижче — решта вправ кожного тренування по порядку.
-  var logN=20;
+  var logN=5;
   function renderLog(){
     view='log';cur=null;setTab('log');
     var all=Object.keys(sessions).map(function(k){return sessions[k]}).filter(function(s){return s.finished&&DAYS[s.day]})
@@ -1572,7 +1572,7 @@
       return '<td><button class="lgc" style="--dc:'+DAYS[c.s.day].color+'" data-act="info" data-ex="'+id+'"><b>'+esc(EX[id].n)+'</b><small class="num">'+esc(cellText(id,arr))+'</small></button></td>';
     }
     h+='<p class="sync">'+T('Зверху — вправи, що повторюються в різних днях; нижче — решта по порядку. Натисніть дату, щоб відкрити тренування, або вправу — деталі.')+'</p>';
-    if(all.length>list.length)h+='<button class="retry" data-act="logmore">'+T('Показати ще ')+Math.min(20,all.length-list.length)+'</button>';
+    if(all.length>list.length)h+='<button class="retry" data-act="logmore">'+T('Показати ще ')+Math.min(5,all.length-list.length)+'</button>';
     h+='<div class="lgw" id="lgw"><table class="lg"><thead><tr>'+cols.map(function(c){
       var d=DAYS[c.s.day];
       return '<th><button class="lgh" style="--dc:'+d.color+'" data-act="open" data-key="'+c.s.key+'"><span>'+(c.s.dateFix==='est'?'≈ ':'')+fmtDate(c.s.date)+'</span><small>'+esc(d.n)+'</small></button></th>';
@@ -2197,7 +2197,7 @@
       }
       openSession(s);
     }else if(act==='begin'){beginDraft(true)}
-    else if(act==='logmore'){logN+=20;renderLog()}
+    else if(act==='logmore'){logN+=5;renderLog()}
     else if(act==='open'){
       var s2=sessions[b.getAttribute('data-key')];if(s2)openSession(s2);
     }else if(act==='home'){
