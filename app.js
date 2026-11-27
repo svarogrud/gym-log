@@ -1,12 +1,16 @@
 (function(){
   'use strict';
-  var APP_VERSION='36';
+  var APP_VERSION='37';
   var NEED_SCRIPT=6; // має збігатися з SCRIPT_VERSION у apps-script/Code.gs
   // Мова інтерфейсу: українська або англійська (⚙ → Мова). За замовчуванням — мова телефона.
   var LANG='uk';
   try{LANG=localStorage.getItem('gym.lang.v1')||((navigator.language||'').toLowerCase().indexOf('uk')===0?'uk':'en')}catch(e){LANG=(navigator.language||'').toLowerCase().indexOf('uk')===0?'uk':'en'}
   var LOC=LANG==='en'?'en-GB':'uk-UA';
   var EN={
+"Журнал": "Log",
+"Ще немає завершених тренувань.": "No finished workouts yet.",
+"Зверху — вправи, що повторюються в різних днях; нижче — решта по порядку. Натисніть дату, щоб відкрити тренування, або вправу — деталі.": "On top — exercises repeated across days; below — the rest in order. Tap a date to open the workout, or an exercise for details.",
+"Показати ще ": "Show ",
 "Історія з таблиці": "History from the sheet",
 "За який період підтягнути тренування? Останні 10 днів апка й так оновлює сама при кожному відкритті.": "Which period should be pulled? The app already refreshes the last 10 days every time it opens.",
 "Останні 30 днів": "Last 30 days",
@@ -1530,9 +1534,46 @@
 
   /* ---------- вкладки внизу ---------- */
   var tabsEl=document.getElementById('tabs');
+  // Журнал як у таблиці, але простіше: стовпці — тренування (старіші ліворуч), зверху рядки вправ,
+  // що повторюються в різних днях (вирівняні, «—» де не було), нижче — решта вправ кожного тренування по порядку.
+  var logN=20;
+  function renderLog(){
+    view='log';cur=null;setTab('log');
+    var all=Object.keys(sessions).map(function(k){return sessions[k]}).filter(function(s){return s.finished&&DAYS[s.day]})
+      .sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:(a.started||0)-(b.started||0)});
+    var list=all.slice(-logN);
+    var h='<div class="wh"><div class="l1"><h2>'+T('Журнал')+'</h2></div></div>';
+    if(!list.length){app.innerHTML=h+'<p class="sync">'+T('Ще немає завершених тренувань.')+'</p>';return}
+    var cols=list.map(function(s){return {s:s,ids:sIds(s).filter(function(id){return EX[id]&&anyDone(s.ex[id])})}});
+    var cnt={},pos={},dset={};
+    cols.forEach(function(c){c.ids.forEach(function(id,i){cnt[id]=(cnt[id]||0)+1;pos[id]=(pos[id]||0)+i/Math.max(1,c.ids.length);(dset[id]=dset[id]||{})[c.s.day]=1})});
+    var need=Math.max(2,Math.ceil(cols.length*0.4));
+    var rec=Object.keys(cnt).filter(function(id){return cnt[id]>=need&&Object.keys(dset[id]).length>1})
+      .sort(function(a,b){return pos[a]/cnt[a]-pos[b]/cnt[b]});
+    var rest=cols.map(function(c){return c.ids.filter(function(id){return rec.indexOf(id)<0})});
+    var deep=Math.max.apply(null,rest.map(function(r){return r.length}).concat([0]));
+    function cell(c,id){
+      if(!id)return '<td class="lge"></td>';
+      var arr=c.s.ex[id];
+      return '<td><button class="lgc" style="--dc:'+DAYS[c.s.day].color+'" data-act="info" data-ex="'+id+'"><b>'+esc(EX[id].n)+'</b><small class="num">'+esc(cellText(id,arr))+'</small></button></td>';
+    }
+    h+='<p class="sync">'+T('Зверху — вправи, що повторюються в різних днях; нижче — решта по порядку. Натисніть дату, щоб відкрити тренування, або вправу — деталі.')+'</p>';
+    if(all.length>list.length)h+='<button class="retry" data-act="logmore">'+T('Показати ще ')+Math.min(20,all.length-list.length)+'</button>';
+    h+='<div class="lgw" id="lgw"><table class="lg"><thead><tr>'+cols.map(function(c){
+      var d=DAYS[c.s.day];
+      return '<th><button class="lgh" style="--dc:'+d.color+'" data-act="open" data-key="'+c.s.key+'"><span>'+(c.s.dateFix==='est'?'≈ ':'')+fmtDate(c.s.date)+'</span><small>'+esc(d.n)+'</small></button></th>';
+    }).join('')+'</tr></thead><tbody>';
+    rec.forEach(function(id,ri){
+      h+='<tr'+(ri===rec.length-1?' class="lgsep"':'')+'>'+cols.map(function(c){return c.s.ex[id]&&anyDone(c.s.ex[id])?cell(c,id):'<td class="lgd">—</td>'}).join('')+'</tr>';
+    });
+    for(var r=0;r<deep;r++)h+='<tr>'+cols.map(function(c,i){return cell(c,rest[i][r])}).join('')+'</tr>';
+    h+='</tbody></table></div>';
+    app.innerHTML=h;
+    var w=document.getElementById('lgw');if(w)w.scrollLeft=w.scrollWidth;
+  }
   function setTab(v){
     if(!tabsEl)return;
-    var on={home:1,exlist:1,plan:1,me:1}[v];
+    var on={home:1,log:1,exlist:1,plan:1,me:1}[v];
     tabsEl.hidden=!on;document.body.classList.toggle('hastabs',!!on);
     tabsEl.querySelectorAll('[data-t]').forEach(function(b){var a=b.getAttribute('data-t')===v;b.classList.toggle('on',a);b.setAttribute('aria-current',a?'page':'false')});
   }
@@ -1541,7 +1582,7 @@
     tabsEl.addEventListener('click',function(e){
       var b=e.target.closest('[data-t]');if(!b)return;
       var t=b.getAttribute('data-t');hideRest();
-      if(t==='home')renderHome();else if(t==='exlist')renderExList();else if(t==='plan')renderPlan();else if(t==='me')renderMe();
+      if(t==='home')renderHome();else if(t==='log')renderLog();else if(t==='exlist')renderExList();else if(t==='plan')renderPlan();else if(t==='me')renderMe();
     });
   }
 
@@ -2142,6 +2183,7 @@
       }
       openSession(s);
     }else if(act==='begin'){beginDraft(true)}
+    else if(act==='logmore'){logN+=20;renderLog()}
     else if(act==='open'){
       var s2=sessions[b.getAttribute('data-key')];if(s2)openSession(s2);
     }else if(act==='home'){
@@ -2365,7 +2407,7 @@
   app.addEventListener('touchstart',function(e){var c=e.target.closest&&e.target.closest('#cal');if(!c||e.touches.length!==1){tx=null;return}tx=e.touches[0].clientX;ty=e.touches[0].clientY},{passive:true});
   var sx=null,sy=null;
   app.addEventListener('touchstart',function(e){
-    if(e.touches.length!==1||(e.target.closest&&e.target.closest('#cal,input,.orow,.odrag'))){sx=null;return}
+    if(e.touches.length!==1||(e.target.closest&&e.target.closest('#cal,#lgw,input,.orow,.odrag'))){sx=null;return}
     sx=e.touches[0].clientX;sy=e.touches[0].clientY;
   },{passive:true});
   app.addEventListener('touchend',function(e){
@@ -2373,7 +2415,7 @@
     var t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;sx=null;
     if(dragging||Date.now()-dragJustEnded<350||Math.abs(dx)<70||Math.abs(dx)<Math.abs(dy)*1.8||!pk.hidden)return;
     // як у звичайних вкладках: палець вліво — наступна вкладка праворуч, вправо — попередня
-    var order=['home','exlist','plan','me'],fn={home:renderHome,exlist:renderExList,plan:renderPlan,me:renderMe};
+    var order=['home','log','exlist','plan','me'],fn={home:renderHome,log:renderLog,exlist:renderExList,plan:renderPlan,me:renderMe};
     var i=order.indexOf(view);if(i<0)return;
     var j=i+(dx<0?1:-1);if(j>=0&&j<order.length)fn[order[j]]();
   },{passive:true});
