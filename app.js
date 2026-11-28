@@ -1,6 +1,6 @@
 (function(){
   'use strict';
-  var APP_VERSION='47';
+  var APP_VERSION='48';
   var NEED_SCRIPT=8; // має збігатися з SCRIPT_VERSION у apps-script/Code.gs
   // Мова інтерфейсу: українська або англійська (⚙ → Мова). За замовчуванням — мова телефона.
   var LANG='uk';
@@ -1830,7 +1830,12 @@
     if(view!=='me')return;
     var id=e.target.id;if(id.indexOf('pf-')!==0)return;
     PF[id.slice(3)]=String(e.target.value).trim();saveProfileLocal();
-    if(id==='pf-birth'||id==='pf-height'){var y=window.scrollY;renderMe();window.scrollTo(0,y)}
+    // дата: на iPhone «change» приходить під час прокрутки колеса — не перемальовуємо, щоб календар не закривався
+    if(id==='pf-height'){var y=window.scrollY;renderMe();window.scrollTo(0,y)}
+  });
+  app.addEventListener('focusout',function(e){
+    if(view!=='me'||e.target.id!=='pf-birth')return;
+    setTimeout(function(){if(view!=='me'||document.activeElement&&document.activeElement.id==='pf-birth')return;var y=window.scrollY;renderMe();window.scrollTo(0,y)},300);
   });
 
   /* ---------- програма й запит для AI ---------- */
