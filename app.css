@@ -357,3 +357,8 @@ select.in{appearance:auto}
 .dyz{display:flex;gap:6px;flex-wrap:wrap}.dyz .chip{padding:5px 10px;font-size:13px}
 .dyh .dn{font-family:var(--f-display);font-weight:800;font-size:30px;line-height:1;color:var(--muted);width:34px;flex:none;text-align:center}
 .dyh .dn .ico{font-size:40px}
+
+/* iPhone (встановлена апка): без «гумового» відскоку сторінки, через який нижнє меню стрибало */
+html,body{overscroll-behavior-y:none}
+html{min-height:100%}
+.tabs{transform:translateZ(0);will-change:transform}

@@ -1,6 +1,6 @@
 (function(){
   'use strict';
-  var APP_VERSION='48';
+  var APP_VERSION='49';
   var NEED_SCRIPT=8; // має збігатися з SCRIPT_VERSION у apps-script/Code.gs
   // Мова інтерфейсу: українська або англійська (⚙ → Мова). За замовчуванням — мова телефона.
   var LANG='uk';
@@ -1833,6 +1833,11 @@
     // дата: на iPhone «change» приходить під час прокрутки колеса — не перемальовуємо, щоб календар не закривався
     if(id==='pf-height'){var y=window.scrollY;renderMe();window.scrollTo(0,y)}
   });
+  // iPhone: після клавіатури чи календаря Safari інколи лишає сторінку зсунутою — і нижнє меню «висить» вище краю.
+  // Легкий зсув на 1px повертає фіксовані елементи на місце.
+  function iosNudge(){setTimeout(function(){var y=window.scrollY;window.scrollTo(window.scrollX,y+1);window.scrollTo(window.scrollX,y)},60)}
+  document.addEventListener('focusout',function(e){if(/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))iosNudge()});
+  if(window.visualViewport){var vvH=window.visualViewport.height;window.visualViewport.addEventListener('resize',function(){var h=window.visualViewport.height;if(h>vvH-1)iosNudge();vvH=h})}
   app.addEventListener('focusout',function(e){
     if(view!=='me'||e.target.id!=='pf-birth')return;
     setTimeout(function(){if(view!=='me'||document.activeElement&&document.activeElement.id==='pf-birth')return;var y=window.scrollY;renderMe();window.scrollTo(0,y)},300);
