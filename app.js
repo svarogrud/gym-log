@@ -1,6 +1,6 @@
 (function(){
   'use strict';
-  var APP_VERSION='64';
+  var APP_VERSION='65';
   var NEED_SCRIPT=8; // має збігатися з SCRIPT_VERSION у apps-script/Code.gs
   // Мова інтерфейсу: українська або англійська (⚙ → Мова). За замовчуванням — мова телефона.
   var LANG='uk';
@@ -1493,6 +1493,8 @@
     pk.innerHTML=h;pk.hidden=false;
   }
   function closePicker(){pk.hidden=true;pk.innerHTML=''}
+  // відкрите вікно блокує прокрутку сторінки під ним (на телефоні інколи прокручувалось головне меню)
+  try{new MutationObserver(function(){document.documentElement.classList.toggle('pkopen',!pk.hidden)}).observe(pk,{attributes:true,attributeFilter:['hidden']})}catch(e){}
   function pickTab(t){
     var l=document.getElementById('pk-l'),n=document.getElementById('pk-n');
     if(!l||!n)return;
