@@ -1,9 +1,9 @@
 // Gym Log service worker.
 // App files: network first (always the newest version when online), cache as the offline fallback.
 // Fonts: cache first.
-const CACHE = 'gym-log-v57';
+const CACHE = 'gym-log-v58';
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'anim.js', 'exinfo.js', 'manifest.webmanifest',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+  'icons/icon-192.png', 'icons/badge-96.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   // cache: 'reload' bypasses the browser's HTTP cache, so a new worker never stores stale files

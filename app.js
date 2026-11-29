@@ -1,6 +1,6 @@
 (function(){
   'use strict';
-  var APP_VERSION='57';
+  var APP_VERSION='58';
   var NEED_SCRIPT=8; // має збігатися з SCRIPT_VERSION у apps-script/Code.gs
   // Мова інтерфейсу: українська або англійська (⚙ → Мова). За замовчуванням — мова телефона.
   var LANG='uk';
@@ -2404,7 +2404,7 @@
         reg.showNotification(done?T('Відпочинок закінчено'):T('Відпочинок до ')+end,{
           body:done?T('Час наступного підходу')+(cur&&DAYS[cur.day]?' · '+DAYS[cur.day].n:''):T('Сповіщу, коли час наступного підходу.'),
           tag:'rest',renotify:!!done,silent:!done,requireInteraction:!!done,vibrate:done?[300,150,300,150,300]:undefined,
-          icon:'icons/icon-192.png',badge:'icons/icon-192.png',timestamp:restEnd
+          icon:'icons/icon-192.png',badge:'icons/badge-96.png',timestamp:restEnd
         }).catch(function(){});
       });
     }catch(e){}
