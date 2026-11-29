@@ -1,6 +1,6 @@
 (function(){
   'use strict';
-  var APP_VERSION='50';
+  var APP_VERSION='51';
   var NEED_SCRIPT=8; // має збігатися з SCRIPT_VERSION у apps-script/Code.gs
   // Мова інтерфейсу: українська або англійська (⚙ → Мова). За замовчуванням — мова телефона.
   var LANG='uk';
@@ -1469,7 +1469,7 @@
         T('Ключ тримайте в окремому файлі Token.gs — тоді Code.gs замінюється цілком. Кнопка копіює свіжий Code.gs: в Apps Script виділіть усе в Code.gs, вставте, збережіть і зробіть Deploy → Manage deployments → ✏️ → New version.')+'</p>'+
         '<button class="retry" type="button" data-act="cpscript" id="cpsb">'+T('Скопіювати новий скрипт')+'</button><textarea class="ptxt" id="cpst" hidden readonly></textarea></div>'+
       T('<div class="pkf upd"><div class="sec">Апка</div><p class="sync">Версія ')+APP_VERSION+T('. Якщо після змін нова версія не з’явилась, оновіть вручну. Тренування й налаштування залишаться.</p>')+
-      '<label class="chk"><input type="checkbox" id="notifc"'+(lsGet(LSN)!=='off'?' checked':'')+'> '+T('Сповіщення, коли закінчився відпочинок (якщо апка згорнута)')+'</label>'+
+      '<label class="chk"><input type="checkbox" id="notifc"'+(lsGet(LSNF)!=='off'?' checked':'')+'> '+T('Сповіщення, коли закінчився відпочинок (якщо апка згорнута)')+'</label>'+
       T('<button class="retry" type="button" data-act="upd" id="updb">Оновити апку</button></div>')+
       '<div class="pkf upd"><div class="sec">Мова · Language</div><div class="langs">'+
       '<button class="retry'+(LANG==='uk'?' on':'')+'" type="button" data-act="lang" data-l="uk">Українська</button>'+
@@ -2224,7 +2224,7 @@
     return Promise.all(jobs).then(function(){o.pending=false;saveExNote();return true},function(){return false});
   }
   pk.addEventListener('change',function(e){
-    if(e.target.id==='notifc'){lsSet(LSN,e.target.checked?'on':'off');if(e.target.checked)try{if(Notification.permission==='default')Notification.requestPermission().then(function(p){if(p==='denied')toast(T('Сповіщення заборонені в налаштуваннях телефона'))});else if(Notification.permission==='denied')toast(T('Сповіщення заборонені в налаштуваннях телефона'))}catch(er){}return}
+    if(e.target.id==='notifc'){lsSet(LSNF,e.target.checked?'on':'off');if(e.target.checked)try{if(Notification.permission==='default')Notification.requestPermission().then(function(p){if(p==='denied')toast(T('Сповіщення заборонені в налаштуваннях телефона'))});else if(Notification.permission==='denied')toast(T('Сповіщення заборонені в налаштуваннях телефона'))}catch(er){}return}
     var el=e.target;if(el.id!=='exsetup'&&el.id!=='exnote')return;
     var id=el.getAttribute('data-ex'),m=document.getElementById('exnmsg');
     savePersonal(id,el.id==='exsetup'?'setup':'note',String(el.value).trim()).then(function(ok){
@@ -2307,8 +2307,10 @@
     }
   }
   /* ---------- сповіщення про кінець відпочинку, коли апка згорнута ---------- */
-  var LSN='gym.notif.v1',restBgT=null,restNotified=0;
-  function notifOn(){return lsGet(LSN)!=='off'&&'Notification' in window&&'serviceWorker' in navigator}
+  var LSNF='gym.notif.v1',restBgT=null,restNotified=0;
+  // v50 помилково писала нотатки вправ у цей ключ — повертаємо їх на місце
+  (function(){var v=lsGet(LSNF);if(v&&v.charAt(0)==='{'){try{var o=JSON.parse(v);Object.keys(o).forEach(function(k){exNote[k]=o[k]});saveExNote()}catch(e){}try{localStorage.removeItem(LSNF)}catch(e){}}})();
+  function notifOn(){return lsGet(LSNF)!=='off'&&'Notification' in window&&'serviceWorker' in navigator}
   // дозвіл питаємо один раз, на першому відпочинку (це натискання користувача — інакше браузер не покаже запит)
   function askNotif(){
     try{if(notifOn()&&Notification.permission==='default'&&!lsGet('gym.notif.asked')){lsSet('gym.notif.asked','1');Notification.requestPermission()}}catch(e){}
