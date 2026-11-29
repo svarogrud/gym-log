@@ -394,3 +394,5 @@ section.ex.jumped{animation:jumped 1.2s ease-out}
 .tll li em{grid-row:1;grid-column:3;font-style:normal;color:var(--muted);font-size:12px}
 .sheetcfg{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}
 .sheetcfg summary{cursor:pointer;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;padding:4px 0}
+/* заголовок вікон (налаштування, деталі вправи…) не прокручується — хрестик завжди під рукою */
+.pkp>.pkh{position:sticky;top:-16px;z-index:3;background:var(--bg);margin-top:-16px;padding-top:16px;padding-bottom:10px;border-bottom:1px solid var(--line)}
