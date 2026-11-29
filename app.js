@@ -1,12 +1,22 @@
 (function(){
   'use strict';
-  var APP_VERSION='60';
+  var APP_VERSION='61';
   var NEED_SCRIPT=8; // має збігатися з SCRIPT_VERSION у apps-script/Code.gs
   // Мова інтерфейсу: українська або англійська (⚙ → Мова). За замовчуванням — мова телефона.
   var LANG='uk';
   try{LANG=localStorage.getItem('gym.lang.v1')||((navigator.language||'').toLowerCase().indexOf('uk')===0?'uk':'en')}catch(e){LANG=(navigator.language||'').toLowerCase().indexOf('uk')===0?'uk':'en'}
   var LOC=LANG==='en'?'en-GB':'uk-UA';
   var EN={
+"Хронологія": "Timeline",
+"Тривалість": "Duration",
+"Пауза в середньому": "Average pause",
+"Найдовша пауза": "Longest pause",
+"Початок": "Start",
+"Кінець": "End",
+"підхід ": "set ",
+" год ": " h ",
+" хв": " min",
+" с": " s",
 "Адмін": "Admin",
 "Моя програма": "My program",
 "Каталог для всіх": "Catalog for everyone",
@@ -1360,6 +1370,35 @@
     var sm=document.getElementById('sum');
     if(sm)sm.textContent=d+T(' підходів · ')+volume(cur).toLocaleString(LOC)+T(' кг сумарно');
   }
+  // Хронологія тренування: коли що відмічено, паузи між підходами, загальний час
+  function hm(t){return new Date(t).toLocaleTimeString(LOC,{hour:'2-digit',minute:'2-digit'})}
+  function dur(ms){var s=Math.round(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?h+T(' год ')+m+T(' хв'):m?m+':'+('0'+x).slice(-2):x+T(' с')}
+  function timelineHTML(s){
+    if(!s||s.imported||!s.ex)return '';
+    var ev=[];
+    sIds(s).forEach(function(id){
+      var d=EX[id],arr=s.ex[id];if(!arr)return;
+      var nm=d?d.n:id;
+      arr.forEach(function(x,i){
+        if(!x.done||!x.t)return;
+        var what=d&&d.t==='cardio'?cellText(id,arr):(arr.length>1?T('підхід ')+(i+1)+' · ':'')+repsOf(id,i,x)+(x.w?' × '+fw(x.w)+T(' кг'):'');
+        ev.push({t:x.t,n:nm,w:what});
+      });
+    });
+    if(!ev.length)return '';
+    ev.sort(function(a,b){return a.t-b.t});
+    var st=typeof s.started==='number'&&s.started<ev[0].t?s.started:ev[0].t;
+    var en=s.finished&&typeof s.finished==='number'&&s.finished>=ev[ev.length-1].t?s.finished:ev[ev.length-1].t;
+    var gaps=[];for(var i=1;i<ev.length;i++)gaps.push(ev[i].t-ev[i-1].t);
+    var avg=gaps.length?gaps.reduce(function(a,b){return a+b},0)/gaps.length:0,mx=gaps.length?Math.max.apply(null,gaps):0;
+    var h='<details class="tl"><summary>'+T('Хронологія')+' · '+hm(st)+'–'+hm(en)+' · '+dur(en-st)+'</summary>'+
+      '<div class="stats tls"><div><small>'+T('Тривалість')+'</small><b class="num">'+dur(en-st)+'</b></div><div><small>'+T('Пауза в середньому')+'</small><b class="num">'+(gaps.length?dur(avg):'—')+'</b></div><div><small>'+T('Найдовша пауза')+'</small><b class="num">'+(gaps.length?dur(mx):'—')+'</b></div></div><ol class="tll">';
+    h+='<li><span class="num">'+hm(st)+'</span><b>'+T('Початок')+'</b></li>';
+    var prev=st;
+    ev.forEach(function(e){h+='<li><span class="num">'+hm(e.t)+'</span><b>'+esc(e.n)+'</b><small>'+esc(e.w)+'</small><em class="num">+'+dur(e.t-prev)+'</em></li>';prev=e.t});
+    if(s.finished)h+='<li><span class="num">'+hm(en)+'</span><b>'+T('Кінець')+'</b></li>';
+    return h+'</ol></details>';
+  }
   function renderWorkout(){
     view='workout';setTab('workout');
     var dd=dayOf(cur.day);
@@ -1371,7 +1410,7 @@
       (cur.draft?T('<div class="draft" id="draftb"><p>Перегляд. Тренування почнеться, коли натиснете кнопку або відмітите перший підхід.</p><button class="cta" data-act="begin">Почати тренування</button></div>'):'')+
       '<div class="list">';
     h+=listHTML();
-    h+=(locked()?'</div><button class="finish" id="finb" hidden>':T('</div><button class="addx" data-act="padd">+ Додати вправу</button><button class="finish" id="finb" data-act="finish"')+(cur.draft?' hidden':'')+'>')+(cur.finished?T('Зберегти зміни'):T('Завершити тренування'))+'</button><p class="summary num" id="sum"></p><div id="bkbox" class="bkbox" data-key="'+cur.key+'">'+bkInner(cur)+'</div>';
+    h+=(locked()?'</div><button class="finish" id="finb" hidden>':T('</div><button class="addx" data-act="padd">+ Додати вправу</button><button class="finish" id="finb" data-act="finish"')+(cur.draft?' hidden':'')+'>')+(cur.finished?T('Зберегти зміни'):T('Завершити тренування'))+'</button><p class="summary num" id="sum"></p>'+timelineHTML(cur)+'<div id="bkbox" class="bkbox" data-key="'+cur.key+'">'+bkInner(cur)+'</div>';
     app.innerHTML=h;
     progress();
     window.scrollTo(0,0);
