@@ -1,12 +1,13 @@
 (function(){
   'use strict';
-  var APP_VERSION='63';
+  var APP_VERSION='64';
   var NEED_SCRIPT=8; // має збігатися з SCRIPT_VERSION у apps-script/Code.gs
   // Мова інтерфейсу: українська або англійська (⚙ → Мова). За замовчуванням — мова телефона.
   var LANG='uk';
   try{LANG=localStorage.getItem('gym.lang.v1')||((navigator.language||'').toLowerCase().indexOf('uk')===0?'uk':'en')}catch(e){LANG=(navigator.language||'').toLowerCase().indexOf('uk')===0?'uk':'en'}
   var LOC=LANG==='en'?'en-GB':'uk-UA';
   var EN={
+"«Синхронізувати» робить вручну те, що апка й так робить сама (при відкритті й за кілька секунд після змін): спершу забирає з акаунта новіше, потім відправляє зміни з цього пристрою. Нічого не перезаписує повністю — по кожному тренуванню й налаштуванню лишається новіша версія.": "“Sync” does by hand what the app does on its own (on open and a few seconds after changes): first it pulls newer data from your account, then sends changes from this device. Nothing is overwritten wholesale — for each workout and setting the newer version wins.",
 "Тут з’являться завершені тренування.": "Finished workouts will appear here.",
 "Тренування зберігаються на телефоні й у вашому акаунті.": "Workouts are stored on the phone and in your account.",
 "Тренування зберігаються лише на цьому телефоні — увійдіть в акаунт (⚙), щоб не втратити їх.": "Workouts are stored only on this phone — sign in (⚙) so you don't lose them.",
@@ -2962,6 +2963,7 @@
         (isAdmin?'<div class="admin"><b>'+T('Адмін')+'</b><div class="langs"><button class="retry" type="button" data-act="adm" data-m="my">'+T('Моя програма')+'</button><button class="retry" type="button" data-act="adm" data-m="cat">'+T('Каталог для всіх')+'</button></div></div>':'')+
         '<div class="langs"><button class="retry" type="button" data-act="csync">'+T('Синхронізувати')+'</button>'+
         '<button class="retry" type="button" data-act="cout">'+T('Вийти')+'</button></div>'+
+        '<p class="sync">'+T('«Синхронізувати» робить вручну те, що апка й так робить сама (при відкритті й за кілька секунд після змін): спершу забирає з акаунта новіше, потім відправляє зміни з цього пристрою. Нічого не перезаписує повністю — по кожному тренуванню й налаштуванню лишається новіша версія.')+'</p>'+
         '<p class="sync" id="coutq" hidden>'+T('Тренування з цього пристрою буде прибрано — вони лишаються в акаунті й повернуться, коли ввійдете знову.')+' <button class="lnk" data-act="cout2">'+T('Так, вийти')+'</button></p>';
     } else {
       h+='<p class="sync">'+T('Увійдіть, щоб тренування зберігались у хмарі й були на всіх ваших пристроях.')+'</p>'+
