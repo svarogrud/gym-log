@@ -1,12 +1,16 @@
 (function(){
   'use strict';
-  var APP_VERSION='61';
+  var APP_VERSION='62';
   var NEED_SCRIPT=8; // має збігатися з SCRIPT_VERSION у apps-script/Code.gs
   // Мова інтерфейсу: українська або англійська (⚙ → Мова). За замовчуванням — мова телефона.
   var LANG='uk';
   try{LANG=localStorage.getItem('gym.lang.v1')||((navigator.language||'').toLowerCase().indexOf('uk')===0?'uk':'en')}catch(e){LANG=(navigator.language||'').toLowerCase().indexOf('uk')===0?'uk':'en'}
   var LOC=LANG==='en'?'en-GB':'uk-UA';
   var EN={
+"Тут з’являться завершені тренування.": "Finished workouts will appear here.",
+"Тренування зберігаються на телефоні й у вашому акаунті.": "Workouts are stored on the phone and in your account.",
+"Тренування зберігаються лише на цьому телефоні — увійдіть в акаунт (⚙), щоб не втратити їх.": "Workouts are stored only on this phone — sign in (⚙) so you don't lose them.",
+"Google-таблиця · резервна копія": "Google Sheet · backup",
 "Хронологія": "Timeline",
 "Тривалість": "Duration",
 "Пауза в середньому": "Average pause",
@@ -1018,6 +1022,7 @@
       color:DAYHEX[s.day]||DAYHEX.X,items:items};
   }
   function bkInner(s){
+    if(!cfg.url&&FB_CONFIG)return ''; // таблиця не підключена — це лише необов’язкова резервна копія, не нагадуємо
     var b=bk[s.key];
     if(!b&&s.needSheet)b={state:'wait',msg:T('Ще не записано в таблицю.')};
     else if(!b&&s.sheetAt)b={state:'ok',msg:(s.imported?T('З таблиці, стовпець '):T('Записано в таблицю, стовпець '))+colLetter(s.sheetCol)+'.'+(s.dateFix?T(' Дата в таблиці: ')+s.rawDate+'.':'')};
@@ -1301,7 +1306,7 @@
     var hasImp=all.some(function(s){return s.imported});
     var fin=showAll?all:all.slice(0,12);
     h+=T('<div><div class="sec">Журнал')+(all.length?' · '+all.length:'')+'</div><div class="rows">';
-    if(!fin.length)h+=T('<div class="empty">Тут з’являться завершені тренування. Щоб підтягнути всі попередні, імпортуйте їх з таблиці.</div>');
+    if(!fin.length)h+=cfg.url?T('<div class="empty">Тут з’являться завершені тренування. Щоб підтягнути всі попередні, імпортуйте їх з таблиці.</div>'):'<div class="empty">'+T('Тут з’являться завершені тренування.')+'</div>';
     var lastY=null;
     fin.forEach(function(s){
       var y=s.date.slice(0,4);
@@ -1311,9 +1316,10 @@
     });
     h+='</div>';
     if(all.length>fin.length)h+=T('<button class="more" data-act="more">Показати всі (')+all.length+')</button>';
-    h+='<div class="imp" id="imp">'+impInner(hasImp)+'</div></div>';
+    h+=(cfg.url?'<div class="imp" id="imp">'+impInner(hasImp)+'</div>':'')+'</div>';
     var pend=Object.keys(sessions).filter(function(k){return sessions[k].finished&&sessions[k].needSheet}).length;
-    h+=T('<p class="sync">Записи зберігаються на цьому телефоні. Після завершення тренування апка додає його в таблицю')+(pend?T('. Чекають на запис: ')+pend+'.':'.')+'</p>';
+    if(cfg.url)h+=T('<p class="sync">Записи зберігаються на цьому телефоні. Після завершення тренування апка додає його в таблицю')+(pend?T('. Чекають на запис: ')+pend+'.':'.')+'</p>';
+    else if(FB_CONFIG)h+='<p class="sync">'+(cloudOn()?T('Тренування зберігаються на телефоні й у вашому акаунті.'):T('Тренування зберігаються лише на цьому телефоні — увійдіть в акаунт (⚙), щоб не втратити їх.'))+'</p>';
     app.innerHTML=h;
     window.scrollTo(0,0);
   }
@@ -1550,7 +1556,15 @@
   /* ---------- settings ---------- */
   function openSettings(){
     pk.innerHTML=T('<div class="pkp" role="dialog" aria-label="Налаштування таблиці"><div class="pkh"><h2>Таблиця</h2><button class="back" data-act="pclose" aria-label="Закрити">×</button></div>').replace(/<h2>[^<]*<\/h2>/,'<h2>'+T('Налаштування')+'</h2>')+acctHTML()+
-      (FB_CONFIG?'<div class="sec" style="margin-top:14px">'+T('Google-таблиця (необов’язково)')+'</div>':'')+
+      T('<div class="pkf upd"><div class="sec">Апка</div><p class="sync">Версія ')+APP_VERSION+T('. Якщо після змін нова версія не з’явилась, оновіть вручну. Тренування й налаштування залишаться.</p>')+
+      '<label class="chk"><input type="checkbox" id="notifc"'+(lsGet(LSNF)!=='off'?' checked':'')+'> '+T('Сповіщення, коли закінчився відпочинок (якщо апка згорнута)')+'</label>'+
+      T('<button class="retry" type="button" data-act="upd" id="updb">Оновити апку</button></div>')+
+      '<div class="pkf upd"><div class="sec">Мова · Language</div><div class="langs">'+
+      '<button class="retry'+(LANG==='uk'?' on':'')+'" type="button" data-act="lang" data-l="uk">Українська</button>'+
+      '<button class="retry'+(LANG==='en'?' on':'')+'" type="button" data-act="lang" data-l="en">English</button></div></div>'+
+      // Google-таблиця — лише резервна копія журналу: згорнуто в кінці
+      '<details class="sheetcfg"'+(FB_CONFIG?'':' open')+'><summary>'+T('Google-таблиця · резервна копія')+(cfg.url?' ✓':'')+'</summary>'+
+
       T('<div class="pkf"><label for="cu">Адреса скрипта або код підключення<input class="in" id="cu" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" value="')+esc(cfg.url)+'"></label>'+
       T('<label for="ct">Ключ із скрипта<input class="in" id="ct" type="text" autocomplete="off" spellcheck="false" value="')+esc(cfg.token)+'"></label>'+
       '<p class="pkerr" id="cerr" role="status"></p>'+
@@ -1559,12 +1573,7 @@
       '<div class="pkf upd"><div class="sec">'+T('Скрипт у таблиці')+'</div><p class="sync">'+T('Потрібна версія ')+NEED_SCRIPT+'. '+
         T('Ключ тримайте в окремому файлі Token.gs — тоді Code.gs замінюється цілком. Кнопка копіює свіжий Code.gs: в Apps Script виділіть усе в Code.gs, вставте, збережіть і зробіть Deploy → Manage deployments → ✏️ → New version.')+'</p>'+
         '<button class="retry" type="button" data-act="cpscript" id="cpsb">'+T('Скопіювати новий скрипт')+'</button><textarea class="ptxt" id="cpst" hidden readonly></textarea></div>'+
-      T('<div class="pkf upd"><div class="sec">Апка</div><p class="sync">Версія ')+APP_VERSION+T('. Якщо після змін нова версія не з’явилась, оновіть вручну. Тренування й налаштування залишаться.</p>')+
-      '<label class="chk"><input type="checkbox" id="notifc"'+(lsGet(LSNF)!=='off'?' checked':'')+'> '+T('Сповіщення, коли закінчився відпочинок (якщо апка згорнута)')+'</label>'+
-      T('<button class="retry" type="button" data-act="upd" id="updb">Оновити апку</button></div>')+
-      '<div class="pkf upd"><div class="sec">Мова · Language</div><div class="langs">'+
-      '<button class="retry'+(LANG==='uk'?' on':'')+'" type="button" data-act="lang" data-l="uk">Українська</button>'+
-      '<button class="retry'+(LANG==='en'?' on':'')+'" type="button" data-act="lang" data-l="en">English</button></div></div></div>';
+      '</details></div>';
     pk.hidden=false;
   }
   // Код підключення: base64url від {"u": адреса скрипта, "t": ключ}. Приходить посиланням #setup=… (QR з таблиці) або вставкою в ⚙

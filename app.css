@@ -392,3 +392,5 @@ section.ex.jumped{animation:jumped 1.2s ease-out}
 .tll li b{font-weight:600;font-size:14px;min-width:0}
 .tll li small{grid-column:2;color:var(--muted);font-size:12px}
 .tll li em{grid-row:1;grid-column:3;font-style:normal;color:var(--muted);font-size:12px}
+.sheetcfg{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}
+.sheetcfg summary{cursor:pointer;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;padding:4px 0}
