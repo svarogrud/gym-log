@@ -1,6 +1,6 @@
 (function(){
   'use strict';
-  var APP_VERSION='53';
+  var APP_VERSION='54';
   var NEED_SCRIPT=8; // має збігатися з SCRIPT_VERSION у apps-script/Code.gs
   // Мова інтерфейсу: українська або англійська (⚙ → Мова). За замовчуванням — мова телефона.
   var LANG='uk';
@@ -519,7 +519,11 @@
     if(!j&&!n)return null;
     if(!id)id='n:'+normName(j||n);
     var days=String(r[3]||'').split(/[^\d]+/).map(dayKey).filter(Boolean);
-    var d={n:n,j:j||n,days:days,media:String(r[9]||'').trim(),en:enName,alt:normName(r[11]),ss:normName(r[12]),setup:String(r[13]||'').trim(),pnote:String(r[14]||'').trim()};
+    // назва іншою мовою — дрібно під основною (укр. → англ., англ. → укр.)
+    var latin=/[a-z]/i.test(j.split('/')[0])?j.split('/')[0].replace(/\(.*?\)/g,'').trim():'';
+    var n2=LANG==='en'?String(r[1]||'').trim():(enName||latin);
+    if(n2&&normName(n2)===normName(n))n2='';
+    var d={n:n,n2:n2,j:j||n,days:days,media:String(r[9]||'').trim(),en:enName,alt:normName(r[11]),ss:normName(r[12]),setup:String(r[13]||'').trim(),pnote:String(r[14]||'').trim()};
     if(type.indexOf('кард')===0||type==='cardio'){
       // кардіо: у «Примітці» план як у журналі (15*10*7 або 20 min), у «Повторах» — назви полів через «;»
       d.t='cardio';d.sh=note||'';d.d=note||'';
@@ -1340,7 +1344,8 @@
     });
     var doneW=arr.filter(function(x){return x.done}).map(function(x){return x.w}),shownW=doneW.length?doneW[0]:curW(arr);
     var nd=arr.filter(function(q){return q.done}).length,st=all?'done':nd?'part':(lk||cur.finished?'skip':'todo');
-    return '<section class="ex st-'+st+(all?' fin':'')+(lk?' lk':'')+'" id="c-'+id+'"><div class="exh"><div>'+titleBtn(id,st,nd,arr.length)+(function(){var su=personal(id,'setup'),t=[d.tag?esc(d.tag):'',su?'⚙ '+esc(su):''].filter(Boolean).join(' · ');return t?'<p class="tag">'+t+'</p>':''})()+
+    return '<section class="ex st-'+st+(all?' fin':'')+(lk?' lk':'')+'" id="c-'+id+'"><div class="exh"><div>'+titleBtn(id,st,nd,arr.length)+(function(){var su=personal(id,'setup'),tg=d.tag&&!(d.n2&&normName(d.n2).indexOf(normName(d.tag))>=0)&&normName(d.n).indexOf(normName(d.tag))<0?d.tag:'';
+        var t=[d.n2?'<span class="n2">'+esc(d.n2)+'</span>':'',tg?esc(tg):'',su?'⚙ '+esc(su):''].filter(Boolean).join(' · ');return t?'<p class="tag">'+t+'</p>':''})()+
       (!all&&!lk?'<button class="later" data-act="later" data-ex="'+id+T('">Пізніше</button>'):'')+
       (!nd&&!lk&&similar(id).some(function(o){return !cur.ex[o.id]})?'<button class="later" data-act="swapl" data-ex="'+id+'">⇄ '+T('Замінити')+'</button>':'')+
       (!lk&&(cur.extra||[]).indexOf(id)>=0&&!arr.some(function(x){return x.done})?'<button class="rmx" data-act="rmx" data-ex="'+id+T('">Прибрати з тренування</button>'):'')+'</div>'+
@@ -2074,9 +2079,9 @@
   function newBadge(id){return isNewEx(id)?' <span class="newb">New</span>':''}
   function exRow(id,drag){
     var d=EX[id],l=lastDoneDate(id);
-    return '<button class="row exr'+(drag?' dr':'')+'" data-act="info" data-ex="'+id+'" data-n="'+esc(normName(d.n+' '+(d.j||'')+' '+(d.tag||'')))+'">'+
+    return '<button class="row exr'+(drag?' dr':'')+'" data-act="info" data-ex="'+id+'" data-n="'+esc(normName(d.n+' '+(d.n2||'')+' '+(d.j||'')+' '+(d.tag||'')))+'">'+
       '<div class="exi">'+(window.GymAnim&&GymAnim.has(id)?'<span class="dot" aria-hidden="true">▶</span>':'')+'</div>'+
-      '<div><div class="rn">'+esc(d.n)+newBadge(id)+'</div><div class="rs">'+esc(exSummary(id))+'</div></div>'+
+      '<div><div class="rn">'+esc(d.n)+newBadge(id)+'</div>'+(d.n2?'<div class="rs n2">'+esc(d.n2)+'</div>':'')+'<div class="rs">'+esc(exSummary(id))+'</div></div>'+
       '<div class="rr">'+(l?fmtDate(l)+(l.slice(0,4)!==todayISO().slice(0,4)?'<br>'+l.slice(0,4):''):'—')+'</div>'+
       (drag?'<span class="odrag" aria-label="'+T('Перетягнути')+'">≡</span>':'')+'</button>';
   }
@@ -2297,7 +2302,8 @@
     var h='<div class="pkp" role="dialog" aria-label="'+esc(d.n)+'"><div class="pkh"><h2>'+esc(d.n)+T('</h2><button class="back" data-act="pclose" aria-label="Закрити">×</button></div>');
     var sub=[];
     if(d.j&&normName(d.j)!==normName(d.n))sub.push(d.j);
-    if(d.tag&&normName(d.tag)!==normName(d.j))sub.push(d.tag);
+    if(d.n2)sub.unshift(d.n2);
+    if(d.tag&&normName(d.tag)!==normName(d.j)&&!(d.n2&&normName(d.n2).indexOf(normName(d.tag))>=0))sub.push(d.tag);
     if(sub.length)h+='<p class="sync">'+esc(sub.join(' · '))+'</p>';
     if(isNewEx(id))h+='<p class="newp"><span class="newb">New</span> '+(d.sugOnly&&!(d.days||[]).length&&(d.sug||[]).length?T('Пропоную додати в день')+': '+esc(d.sug.map(function(k){return DAYS[k]?DAYS[k].n:''}).filter(Boolean).join(', '))+'.':T('Нова вправа в програмі.'))+'</p>';
     var hasAnim=!!(window.GymAnim&&GymAnim.has(id)),md=mediaHTML(d.media);

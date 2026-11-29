@@ -371,3 +371,4 @@ html{min-height:100%}
 .pform .lbl{font-size:13px;color:var(--muted);margin-top:8px}
 .chk2{display:inline-flex;gap:6px;align-items:center;padding:6px 10px;border:1px solid var(--line);border-radius:999px;font-size:13px}
 .chk2 input{accent-color:var(--accent)}
+.n2{font-style:italic}
