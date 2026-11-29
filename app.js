@@ -1,6 +1,6 @@
 (function(){
   'use strict';
-  var APP_VERSION='52';
+  var APP_VERSION='53';
   var NEED_SCRIPT=8; // має збігатися з SCRIPT_VERSION у apps-script/Code.gs
   // Мова інтерфейсу: українська або англійська (⚙ → Мова). За замовчуванням — мова телефона.
   var LANG='uk';
@@ -1785,12 +1785,14 @@
     var on={home:1,log:1,exlist:1,plan:1,me:1}[v];
     tabsEl.hidden=!on;document.body.classList.toggle('hastabs',!!on);
     tabsEl.querySelectorAll('[data-t]').forEach(function(b){var a=b.getAttribute('data-t')===v;b.classList.toggle('on',a);b.setAttribute('aria-current',a?'page':'false')});
+    // таймер відпочинку поза тренуванням — над нижнім меню
+    if(restEl)restEl.style.bottom=on?tabsEl.offsetHeight+'px':'';
   }
   if(tabsEl){
     tabsEl.querySelectorAll('[data-t]').forEach(function(b){b.querySelector('span').textContent=T(b.querySelector('span').textContent)});
     tabsEl.addEventListener('click',function(e){
       var b=e.target.closest('[data-t]');if(!b)return;
-      var t=b.getAttribute('data-t');hideRest();
+      var t=b.getAttribute('data-t');
       if(t==='home')renderHome();else if(t==='log')renderLog();else if(t==='exlist')renderExList();else if(t==='plan')renderPlan();else if(t==='me')renderMe();
     });
   }
@@ -2395,17 +2397,21 @@
       }
     } else clearRestNotif();
   });
+  // таймер переживає вихід з тренування й перезапуск апки
+  var LSRE='gym.restend.v1';
+  function saveRestEnd(){lsSet(LSRE,JSON.stringify({end:restEnd,key:cur&&cur.key||restKey}))}
+  var restKey='';
   function startRest(sec){
     ensureAudio();askNotif();
-    restEnd=Date.now()+(sec||restSec)*1000;
+    restEnd=Date.now()+(sec||restSec)*1000;restKey=cur&&cur.key||restKey;saveRestEnd();
     restEl.hidden=false;restEl.classList.remove('over');
     if(restIv)clearInterval(restIv);
     restIv=setInterval(tick,250);tick();
   }
-  function hideRest(){restEl.hidden=true;restEl.classList.remove('over');if(restIv){clearInterval(restIv);restIv=null}}
+  function hideRest(){restEl.hidden=true;restEl.classList.remove('over');if(restIv){clearInterval(restIv);restIv=null}try{localStorage.removeItem(LSRE)}catch(e){}}
   function adjustRest(d){
     if(restEl.classList.contains('over')){startRest(Math.max(15,d));return}
-    restEnd+=d*1000;restSec=Math.max(15,restSec+d);lsSet(LSR,String(restSec));tick();
+    restEnd+=d*1000;restSec=Math.max(15,restSec+d);lsSet(LSR,String(restSec));saveRestEnd();tick();
   }
 
   /* ---------- wake lock ---------- */
@@ -2483,7 +2489,7 @@
     }else if(act==='home'){
       // вийшли з редагування: збережені зміни все одно йдуть у таблицю
       if(cur&&cur.editing){var ek=cur;delete ek.editing;if(ek._chg){delete ek._chg;ek.needSheet=true;touch(ek);hideRest();renderHome();sendToSheet(ek);return}touch(ek)}
-      hideRest();renderHome();
+      renderHome(); // таймер відпочинку не зупиняємо: вийшли з тренування — він іде далі
     }
     else if(act==='edit'){if(cur&&cur.finished){cur.editing=true;renderWorkoutKeep()}}
     else if(act==='set'){
@@ -2695,6 +2701,17 @@
     var a=b.getAttribute('data-act');
     if(a==='rm')adjustRest(-15);else if(a==='rp')adjustRest(15);else if(a==='rs')hideRest();
   });
+  // натискання на час поза тренуванням — назад у тренування
+  restEl.addEventListener('click',function(e){
+    if(e.target.closest('[data-act]')||view==='workout')return;
+    var s=sessions[restKey];if(s&&!s.finished)openSession(s);
+  });
+  (function(){
+    try{var o=JSON.parse(lsGet(LSRE)||'null');if(!o||!o.end)return;
+      if(o.end>Date.now()-8000){restEnd=o.end;restKey=o.key||'';restEl.hidden=false;restEl.classList.remove('over');restIv=setInterval(tick,250);tick()}
+      else localStorage.removeItem(LSRE);
+    }catch(e){}
+  })();
 
   renderHome();
   // статичні написи з index.html
