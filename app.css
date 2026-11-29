@@ -375,3 +375,10 @@ html{min-height:100%}
 /* вправу почали не по черзі — коротко підсвічуємо її на новому місці */
 section.ex.jumped{animation:jumped 1.2s ease-out}
 @keyframes jumped{0%{background:color-mix(in srgb,var(--accent) 22%,transparent)}100%{background:transparent}}
+/* суперсет — окрема плашка: видно, де починається й закінчується група (текст не зсувається) */
+.grp.ssg{margin:14px -12px;padding:0 12px 4px;border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line));border-radius:14px;
+  background:color-mix(in srgb,var(--accent) 6%,var(--bg))}
+.grp.ssg .grph{color:var(--accent)}
+.grp.ssg .grph .ssn{color:var(--muted);text-transform:none;letter-spacing:0;font-weight:500}
+.grp.ssg>.ex+.ex{border-top:1px dashed color-mix(in srgb,var(--accent) 35%,var(--line))}
+.grp.ssg+.ex,.ex+.grp.ssg{border-top:0}

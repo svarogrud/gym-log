@@ -1,6 +1,6 @@
 (function(){
   'use strict';
-  var APP_VERSION='59';
+  var APP_VERSION='60';
   var NEED_SCRIPT=8; // має збігатися з SCRIPT_VERSION у apps-script/Code.gs
   // Мова інтерфейсу: українська або англійська (⚙ → Мова). За замовчуванням — мова телефона.
   var LANG='uk';
@@ -1395,7 +1395,7 @@
     return h+'</span></div>'+cardHTML(c)+'</div>';
   }
   function ssHTML(m){
-    var h='<div class="grp ssg" id="g-'+m[0]+'"><div class="grph"><span>'+T('Суперсет')+'</span><span class="ssn">'+T('чергуйте підходи, відпочинок — після обох')+'</span></div>';
+    var h='<div class="grp ssg" id="g-'+m[0]+'"><div class="grph"><span>⇄ '+T('Суперсет')+' · '+m.length+'</span><span class="ssn">'+T('чергуйте підходи, відпочинок — після обох')+'</span></div>';
     m.forEach(function(x){h+=cardHTML(x)});
     return h+'</div>';
   }
