@@ -364,3 +364,10 @@ html{min-height:100%}
 .tabs{transform:translateZ(0);will-change:transform}
 .chk{display:flex;gap:10px;align-items:flex-start;margin:10px 0;font-size:14px;line-height:1.4}
 .chk input{width:20px;height:20px;flex:none;margin-top:1px;accent-color:var(--accent)}
+/* адмін-панель */
+.admin{margin:10px 0;padding:10px 12px;border:1px dashed var(--accent);border-radius:10px}
+.admin b{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin-bottom:6px}
+.admlist{display:flex;flex-direction:column;margin-top:8px}
+.pform .lbl{font-size:13px;color:var(--muted);margin-top:8px}
+.chk2{display:inline-flex;gap:6px;align-items:center;padding:6px 10px;border:1px solid var(--line);border-radius:999px;font-size:13px}
+.chk2 input{accent-color:var(--accent)}

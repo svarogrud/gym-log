@@ -1,12 +1,46 @@
 (function(){
   'use strict';
-  var APP_VERSION='51';
+  var APP_VERSION='52';
   var NEED_SCRIPT=8; // має збігатися з SCRIPT_VERSION у apps-script/Code.gs
   // Мова інтерфейсу: українська або англійська (⚙ → Мова). За замовчуванням — мова телефона.
   var LANG='uk';
   try{LANG=localStorage.getItem('gym.lang.v1')||((navigator.language||'').toLowerCase().indexOf('uk')===0?'uk':'en')}catch(e){LANG=(navigator.language||'').toLowerCase().indexOf('uk')===0?'uk':'en'}
   var LOC=LANG==='en'?'en-GB':'uk-UA';
   var EN={
+"Адмін": "Admin",
+"Моя програма": "My program",
+"Каталог для всіх": "Catalog for everyone",
+"Інші вправи": "Other exercises",
+"Відкрийте вправу й додайте в потрібний день.": "Open an exercise and add it to a day.",
+"Програма ще не в базі. Перенесу її з таблиці (разом із налаштуваннями тренажерів) — далі вона редагується тут, а таблиця лишається лише журналом.": "Your program isn't in the database yet. I'll move it from the sheet (with machine settings) — then you edit it here and the sheet stays only as a log.",
+"Каталогу ще немає. Створю його з усіх вбудованих вправ; вправи з днями — стартова програма для нових користувачів.": "There's no catalog yet. I'll create it from all built-in exercises; exercises with days form the starter program for new users.",
+"Перенести програму в базу": "Move program to the database",
+"Створити каталог": "Create catalog",
+"Ваша програма в базі. Натисніть вправу, щоб змінити.": "Your program in the database. Tap an exercise to edit it.",
+"Бачать усі користувачі. Дні — стартова програма для нових; вправи без днів — у «Інші вправи».": "Visible to all users. Days = starter program for new users; exercises without days go to “Other exercises”.",
+"Нова вправа": "New exercise",
+"дні ": "days ",
+"без дня": "no day",
+"Назва": "Name",
+"Підпис (дрібно під назвою)": "Caption (small, under the name)",
+"Назва в журналі": "Name in the log",
+"Тип": "Type",
+"Підходи": "Sets",
+"Повтори": "Reps",
+"Вага, кг": "Weight, kg",
+"Налаштування тренажера": "Machine settings",
+"Або (варіанти: однаковий текст)": "Or (variants: same text)",
+"Суперсет (однаковий текст)": "Superset (same text)",
+"Медіа (посилання)": "Media (links)",
+"сила": "strength",
+"кардіо": "cardio",
+"Для кардіо: у «Підписі» — план як у журналі (15*10*7), у «Повторах» — назви полів через ; (хв; нахил; рівень).": "For cardio: put the plan as in the log in Caption (15*10*7), and field names separated by ; in Reps (min; incline; level).",
+"Видалити вправу": "Delete exercise",
+"Точно видалити? Історія тренувань лишиться.": "Delete it? Workout history stays.",
+"Збережено": "Saved",
+"Не вдалося зберегти: ": "Couldn't save: ",
+"Вкажіть назву": "Enter a name",
+"Видалено": "Deleted",
 "Відпочинок закінчено": "Rest is over",
 "Відпочинок до ": "Resting until ",
 "Час наступного підходу": "Time for the next set",
@@ -507,9 +541,15 @@
   // Дні, змінені в апці (назва, колір, зони, додані/прибрані) — замість днів із таблиці чи стартових
   var LSDY='gym.days.v1';
   function dayEdits(){try{var o=JSON.parse(lsGet(LSDY)||'null');return o&&o.rows&&o.rows.length?o.rows:null}catch(e){return null}}
+  // Моя програма в базі (адмін-панель) — головніша за таблицю; каталог (спільний) — стартова програма й додаткові вправи
+  var LSPC='gym.progc.v1',LSCAT='gym.catalog.v1';
+  function progCloud(){try{var o=JSON.parse(lsGet(LSPC)||'null');return o&&o.ex&&o.ex.length?o:null}catch(e){return null}}
+  function catalog(){try{var o=JSON.parse(lsGet(LSCAT)||'null');return o&&o.ex&&o.ex.length?o:null}catch(e){return null}}
+  function catalogStarter(){var c=catalog();if(!c)return null;var ex=c.ex.filter(function(r){return String(r[3]||'').trim()});return ex.length?ex:null}
   function applyProgram(p){
+    var pc=progCloud();if(pc)p=pc;
     var dayRows=dayEdits()||((p&&p.days&&p.days.length)?p.days:STARTER_DAYS);
-    var exRows=(p&&p.ex&&p.ex.length)?p.ex:STARTER;
+    var exRows=(p&&p.ex&&p.ex.length)?p.ex:(catalogStarter()||STARTER);
     Object.keys(EX).forEach(function(k){delete EX[k]});
     Object.keys(DAYS).forEach(function(k){delete DAYS[k]});
     Object.keys(NAME2ID).forEach(function(k){delete NAME2ID[k]});
@@ -534,6 +574,13 @@
     SUGGEST.forEach(function(r){
       if(EX[r[8]]||NAME2ID[normName(r[0])])return;
       var e=exFromRow(r);e.d.isNew=true;e.d.sugOnly=true;e.d.sug=SUG_DAY[e.id]||[];
+      EX[e.id]=e.d;NAME2ID[normName(e.d.j)]=e.id;
+    });
+    // решта вправ каталогу — доступні для додавання (група «Каталог» у «Вправах»)
+    var cat=catalog();
+    if(cat)cat.ex.forEach(function(r){
+      if(!r[8]||EX[r[8]]||NAME2ID[normName(r[0])])return;
+      var rr=r.slice();rr[3]='';var e=exFromRow(rr);e.d.sugOnly=true;e.d.fromCat=true;e.d.sug=[];
       EX[e.id]=e.d;NAME2ID[normName(e.d.j)]=e.id;
     });
     DAYS.X={n:T('Тренування'),num:'·',sub:T('без чіткого дня'),ids:[],color:'#cccccc'};
@@ -2037,11 +2084,17 @@
     var h='<div class="wh"><div class="l1"><h2>'+T('Вправи')+'</h2><button class="retry dayed" data-act="daysed">✎ '+T('Дні')+'</button></div></div>'+
       '<input class="in" id="exq" type="search" placeholder="'+T('Пошук вправи')+'" autocomplete="off" aria-label="'+T('Пошук вправи')+'">';
     var seen={};
-    var sug=Object.keys(EX).filter(function(id){return EX[id].sugOnly&&!(EX[id].days||[]).length});
+    var sug=Object.keys(EX).filter(function(id){return EX[id].sugOnly&&!EX[id].fromCat&&!(EX[id].days||[]).length});
+    var catIds=Object.keys(EX).filter(function(id){return EX[id].fromCat&&!(EX[id].days||[]).length});
     if(sug.length){
       h+='<details class="exg" data-g="new"'+(exOpen.new?' open':'')+'><summary class="exh2"><span class="dn"><span class="newb">New</span></span><span class="exn">'+T('Пропоновані вправи')+'</span><span class="exc num">'+sug.length+'</span></summary><div class="rows">';
       sug.forEach(function(id){h+=exRow(id);seen[id]=1});
       h+='<p class="sync">'+T('Яких вправ бракувало у вашій програмі. Відкрийте вправу й додайте в день — або просто виконайте в тренуванні.')+'</p></div></details>';
+    }
+    if(catIds.length){
+      h+='<details class="exg" data-g="cat"'+(exOpen.cat?' open':'')+'><summary class="exh2"><span class="dn">＋</span><span class="exn">'+T('Інші вправи')+'</span><span class="exc num">'+catIds.length+'</span></summary><div class="rows">';
+      catIds.forEach(function(id){h+=exRow(id);seen[id]=1});
+      h+='<p class="sync">'+T('Відкрийте вправу й додайте в потрібний день.')+'</p></div></details>';
     }
     DAYKEYS.forEach(function(k){
       var ids=orderFor(k);if(!ids.length)return;
@@ -2413,6 +2466,7 @@
       openSession(s);
     }else if(act==='begin'){beginDraft(true)}
     else if(act==='pfsync'){pfSync.err='';var sb=b;sb.disabled=true;sb.textContent=T('Синхронізую…');syncProfile().then(function(){if(view==='me')renderMe()})}
+    else if(/^adm/.test(act||''))admAct(act,b);
     else if(act==='cgoogle'||act==='cmail'||act==='csync'||act==='cout'||act==='cout2')cloudAct(act,b);
     else if(act==='fdel'){var fq=document.getElementById('fdelq');if(fq)fq.hidden=false}
     else if(act==='fdel2'){if(cur&&sessions[cur.key]){delete sessions[cur.key];saveLocal()}toast(T('Тренування видалено'));renderHome()}
@@ -2614,6 +2668,7 @@
   });
   pk.addEventListener('click',onClick);
   pk.addEventListener('input',function(e){
+    if(e.target.id==='admq'){var q2=norm(e.target.value);pk.querySelectorAll('.admlist .pkr').forEach(function(r){r.hidden=!!q2&&r.getAttribute('data-n').indexOf(q2)<0});return}
     if(e.target.id!=='pkq')return;
     var q=norm(e.target.value);
     pk.querySelectorAll('.pkr').forEach(function(r){r.hidden=!!q&&r.getAttribute('data-n').indexOf(q)<0});
@@ -2682,13 +2737,29 @@
   // Налаштування веб-застосунку Firebase — не секрет: доступ до даних обмежують правила Firestore (кожен бачить лише своє)
   var FB_CONFIG={apiKey:'AIzaSyCTGbEgwVjChx4uw1gYKgat5Paj80EdmYw',authDomain:'gym-log-ae0e2.firebaseapp.com',projectId:'gym-log-ae0e2',
     storageBucket:'gym-log-ae0e2.firebasestorage.app',messagingSenderId:'826800280870',appId:'1:826800280870:web:c4f4b31d71b808e5ca5de7'};
-  var CLOUD_KEYS={'gym.days.v1':'days','gym.lib.v1':'lib','gym.exdays.v1':'exdays','gym.order.v1':'order','gym.exnote.v1':'exnote','gym.profile.v1':'profile','gym.rest.v1':'rest'};
+  var CLOUD_KEYS={'gym.progc.v1':'program','gym.days.v1':'days','gym.lib.v1':'lib','gym.exdays.v1':'exdays','gym.order.v1':'order','gym.exnote.v1':'exnote','gym.profile.v1':'profile','gym.rest.v1':'rest'};
   var LSCS='gym.cloud.v1';
   var cs={uid:'',email:'',pulled:0,pushed:{},kvat:{},at:0,err:''};
   try{var cs0=JSON.parse(lsGet(LSCS)||'{}');if(cs0&&typeof cs0==='object')Object.keys(cs0).forEach(function(k){cs[k]=cs0[k]})}catch(e){}
   function saveCs(){try{localStorage.setItem(LSCS,JSON.stringify(cs))}catch(e){}}
   var fb=null,fbUser=null,fbLoading=null,cloudBusy=false,cloudAgain=false,cloudT=null,cloudMuted=false;
   function cloudOn(){return !!(fbUser&&cs.uid===fbUser.uid)}
+  var isAdmin=false;
+  function checkAdmin(){
+    if(!cloudOn())return Promise.resolve(false);
+    return fb.db.collection('admins').doc(fbUser.uid).get().then(function(d){isAdmin=d.exists;return isAdmin},function(){isAdmin=false;return false});
+  }
+  function fetchCatalog(){
+    if(!fb)return Promise.resolve();
+    return fb.db.collection('catalog').doc('main').get().then(function(d){
+      if(!d.exists)return;var r=d.data();if(!r||!r.j)return;
+      var old=lsGet(LSCAT);if(old===r.j)return;
+      cloudMuted=true;lsSet(LSCAT,r.j);cloudMuted=false;
+      var p=null;try{p=JSON.parse(lsGet(LSP)||'null')}catch(e){}
+      applyProgram(p&&p.ex&&p.ex.length?p:null);mergeCustom();applyExDays();
+      if(view==='home'||view==='exlist')rerenderCloud();
+    },function(){});
+  }
   function cloudDirty(k){
     if(cloudMuted)return;
     if(CLOUD_KEYS[k]){cs.kvat[CLOUD_KEYS[k]]=Date.now();saveCs()}
@@ -2708,7 +2779,7 @@
           fbUser=u||null;
           if(u&&cs.uid!==u.uid)adoptAccount(u);
           if(u){cs.email=u.email||'';saveCs()}
-          if(first){first=false;ok()}else{if(u)cloudSync();rerenderCloud()}
+          if(first){first=false;ok()}else{if(u){cloudSync();checkAdmin().then(rerenderCloud)}else isAdmin=false;rerenderCloud()}
         });
       });
     });
@@ -2794,6 +2865,7 @@
     if(cloudOn()){
       h+='<p class="sync">'+T('Ви увійшли як ')+'<b>'+esc(cs.email||'—')+'</b>. '+
         (cs.err?'<span class="pfe">'+T('Не синхронізовано: ')+esc(cs.err)+'</span>':cs.at?T('Синхронізовано о ')+new Date(cs.at).toLocaleTimeString(LOC,{hour:'2-digit',minute:'2-digit'})+'.':'')+'</p>'+
+        (isAdmin?'<div class="admin"><b>'+T('Адмін')+'</b><div class="langs"><button class="retry" type="button" data-act="adm" data-m="my">'+T('Моя програма')+'</button><button class="retry" type="button" data-act="adm" data-m="cat">'+T('Каталог для всіх')+'</button></div></div>':'')+
         '<div class="langs"><button class="retry" type="button" data-act="csync">'+T('Синхронізувати')+'</button>'+
         '<button class="retry" type="button" data-act="cout">'+T('Вийти')+'</button></div>'+
         '<p class="sync" id="coutq" hidden>'+T('Тренування з цього пристрою буде прибрано — вони лишаються в акаунті й повернуться, коли ввійдете знову.')+' <button class="lnk" data-act="cout2">'+T('Так, вийти')+'</button></p>';
@@ -2816,6 +2888,106 @@
       'auth/network-request-failed':'Немає інтернету.','auth/operation-not-supported-in-this-environment':'Тут вхід через Google не працює — увійдіть поштою.'}[c];
     var el=document.getElementById('cerr2');if(el)el.textContent=m?T(m):(c||String(e&&e.message||e));
   }
+  /* ---------- адмін-панель: моя програма й спільний каталог ---------- */
+  var adm={m:'my',rows:[],edit:-1};
+  function admLoad(m){
+    adm.m=m;adm.edit=-1;
+    if(m==='my'){
+      var pc=progCloud();
+      adm.rows=pc?pc.ex.map(function(r){return r.slice()}):null;
+    } else {
+      var c=catalog();adm.rows=c?c.ex.map(function(r){return r.slice()}):null;
+    }
+  }
+  function admSeed(){
+    if(adm.m==='my'){
+      var p=null;try{p=JSON.parse(lsGet(LSP)||'null')}catch(e){}
+      var rows=(p&&p.ex&&p.ex.length?p.ex:(catalogStarter()||STARTER)).map(function(r){return r.slice()});
+      // мої особисті налаштування тренажерів і дні — у рядки програми
+      rows.forEach(function(r){var id=r[8];if(!id)return;var o=exNote[id];if(o&&o.setup!=null)r[13]=o.setup;
+        if(exDays[id]&&exDays[id].days)r[3]=exDays[id].days.map(function(k){return DAYS[k]?String(DAYS[k].num):''}).filter(Boolean).join(', ')});
+      adm.rows=rows;
+    } else {
+      var by={},out=[];
+      function add(r,days){var id=r[8];if(!id||by[id])return;var x=PROG_HEAD.map(function(_,i){return r[i]!=null?String(r[i]):''});x[3]=days;by[id]=1;out.push(x)}
+      STARTER.forEach(function(r){add(r,r[3])});
+      BUILTIN.ex.concat(SUGGEST).forEach(function(r){var x=r.slice();x[0]=x[1];x[6]='0';x[13]='';x[14]='';if(/налаштування/i.test(x[7]||''))x[7]='';add(x,'')});
+      adm.rows=out;
+    }
+  }
+  function admSaveAll(){
+    if(adm.m==='my'){
+      var p=null;try{p=JSON.parse(lsGet(LSP)||'null')}catch(e){}
+      var days=(p&&p.days&&p.days.length?p.days:STARTER_DAYS);
+      lsSet(LSPC,JSON.stringify({days:days,ex:adm.rows,at:Date.now()}));
+      applyProgram(null);mergeCustom();applyExDays();
+      return Promise.resolve(true);
+    }
+    var j=JSON.stringify({ex:adm.rows,at:Date.now()});
+    cloudMuted=true;lsSet(LSCAT,j);cloudMuted=false;
+    return fb.db.collection('catalog').doc('main').set({j:j,u:Date.now()}).then(function(){applyProgram(null);mergeCustom();applyExDays();return true});
+  }
+  function admDraw(){
+    var title=adm.m==='my'?T('Моя програма'):T('Каталог для всіх');
+    var h='<div class="pkp" role="dialog" aria-label="'+title+'"><div class="pkh"><h2>'+title+'</h2><button class="back" data-act="pclose" aria-label="'+T('Закрити')+'">×</button></div>';
+    if(!adm.rows){
+      h+='<p class="sync">'+(adm.m==='my'?T('Програма ще не в базі. Перенесу її з таблиці (разом із налаштуваннями тренажерів) — далі вона редагується тут, а таблиця лишається лише журналом.'):
+        T('Каталогу ще немає. Створю його з усіх вбудованих вправ; вправи з днями — стартова програма для нових користувачів.'))+'</p>'+
+        '<button class="cta" data-act="admseed">'+(adm.m==='my'?T('Перенести програму в базу'):T('Створити каталог'))+'</button></div>';
+      pk.innerHTML=h;return;
+    }
+    if(adm.edit>=0)return admForm();
+    h+='<p class="sync">'+(adm.m==='my'?T('Ваша програма в базі. Натисніть вправу, щоб змінити.'):T('Бачать усі користувачі. Дні — стартова програма для нових; вправи без днів — у «Інші вправи».'))+'</p>'+
+      '<input class="in" id="admq" type="search" placeholder="'+T('Пошук вправи')+'" autocomplete="off">'+
+      '<button class="retry" data-act="admnew">+ '+T('Нова вправа')+'</button><div class="admlist">';
+    adm.rows.forEach(function(r,i){
+      h+='<button class="pkr" data-act="admed" data-i="'+i+'" data-n="'+esc(norm(r[1]+' '+r[10]+' '+r[7]))+'"><span>'+esc(r[1]||r[0])+'</span><small>'+esc([r[10],r[3]?T('дні ')+r[3]:T('без дня'),r[2]==='кардіо'?r[7]:(r[4]||'3')+'×'+(r[5]||'10')+(r[6]&&r[6]!=='0'?' · '+r[6]+' кг':'')].filter(Boolean).join(' · '))+'</small></button>';
+    });
+    pk.innerHTML=h+'</div></div>';
+  }
+  var ADM_F=[[1,'Назва'],[10,'Name EN'],[7,'Підпис (дрібно під назвою)'],[0,'Назва в журналі'],[2,'Тип'],[3,'Дні'],[4,'Підходи'],[5,'Повтори'],[6,'Вага, кг'],[13,'Налаштування тренажера'],[11,'Або (варіанти: однаковий текст)'],[12,'Суперсет (однаковий текст)'],[9,'Медіа (посилання)']];
+  function admForm(){
+    var r=adm.rows[adm.edit],isNewRow=!r[8];
+    var h='<div class="pkp" role="dialog"><div class="pkh"><h2>'+esc(r[1]||T('Нова вправа'))+'</h2><button class="back" data-act="admback" aria-label="'+T('Назад')+'">‹</button></div><div class="pform">';
+    ADM_F.forEach(function(f){
+      var i=f[0],v=r[i]||'';
+      if(adm.m==='cat'&&(i===13||i===0))return;
+      if(i===2){h+='<label>'+T(f[1])+'<select class="in" id="af'+i+'"><option value="сила"'+(v!=='кардіо'?' selected':'')+'>'+T('сила')+'</option><option value="кардіо"'+(v==='кардіо'?' selected':'')+'>'+T('кардіо')+'</option></select></label>';return}
+      if(i===3){
+        var ds=String(v).split(/\s*,\s*/),list=adm.m==='my'?DAYKEYS.map(function(k){return [String(DAYS[k].num),DAYS[k].n]}):STARTER_DAYS.map(function(d){return [d[0],d[1]]});
+        h+='<div class="lbl">'+T(f[1])+'</div><div class="dyz">'+list.map(function(d){return '<label class="chk2"><input type="checkbox" class="afd" value="'+d[0]+'"'+(ds.indexOf(d[0])>=0?' checked':'')+'> '+esc(d[1])+'</label>'}).join('')+'</div>';return;
+      }
+      h+='<label>'+T(f[1])+'<input class="in" id="af'+i+'" value="'+esc(v)+'"></label>';
+    });
+    h+='<p class="sync">'+T('Для кардіо: у «Підписі» — план як у журналі (15*10*7), у «Повторах» — назви полів через ; (хв; нахил; рівень).')+'</p>'+
+      '<button class="cta" data-act="admsave">'+T('Зберегти')+'</button>'+
+      (isNewRow?'':'<button class="retry" data-act="admdel">✕ '+T('Видалити вправу')+'</button><p class="sync" id="admdq" hidden>'+T('Точно видалити? Історія тренувань лишиться.')+' <button class="lnk" data-act="admdel2">'+T('Так, видалити')+'</button></p>')+
+      '</div></div>';
+    pk.innerHTML=h;
+  }
+  function admRead(){
+    var r=adm.rows[adm.edit];
+    ADM_F.forEach(function(f){var el=document.getElementById('af'+f[0]);if(el)r[f[0]]=String(el.value).trim()});
+    var ds=[].slice.call(pk.querySelectorAll('.afd:checked')).map(function(x){return x.value});r[3]=ds.join(', ');
+    if(!r[0])r[0]=r[1];
+    if(!r[8]){var base=normName(r[10]||r[1]).replace(/[^a-z0-9]+/g,'').slice(0,10)||'x';var id=base,n=2;while(adm.rows.some(function(x){return x!==r&&x[8]===id})||EX[id]&&adm.m==='cat')id=base+(n++);r[8]=id}
+    while(r.length<PROG_HEAD.length)r.push('');
+    return r;
+  }
+  function admAct(act,b){
+    if(act==='adm'){admLoad(b.getAttribute('data-m'));admDraw();pk.hidden=false}
+    else if(act==='admseed'){admSeed();b.disabled=true;admSaveAll().then(function(){toast(T('Збережено'));admDraw()},function(e){toast(T('Не вдалося зберегти: ')+((e&&e.code)||e));b.disabled=false})}
+    else if(act==='admed'){adm.edit=+b.getAttribute('data-i');admDraw()}
+    else if(act==='admnew'){adm.rows.push(PROG_HEAD.map(function(_,i){return i===2?'сила':i===4?'3':i===5?'10':i===6?'0':''}));adm.edit=adm.rows.length-1;admDraw()}
+    else if(act==='admback'){var r=adm.rows[adm.edit];if(r&&!r[8]&&!r[1])adm.rows.pop();adm.edit=-1;admDraw()}
+    else if(act==='admsave'){
+      var r=admRead();if(!r[1]){toast(T('Вкажіть назву'));return}
+      if(adm.m==='my'){delete exDays[r[8]];saveExDays();if(exNote[r[8]]){delete exNote[r[8]].setup;saveExNote()}}
+      b.disabled=true;admSaveAll().then(function(){toast(T('Збережено'));adm.edit=-1;admDraw()},function(e){b.disabled=false;toast(T('Не вдалося зберегти: ')+((e&&e.code)||e))});
+    }
+    else if(act==='admdel'){var q=document.getElementById('admdq');if(q)q.hidden=false}
+    else if(act==='admdel2'){adm.rows.splice(adm.edit,1);adm.edit=-1;admSaveAll().then(function(){toast(T('Видалено'));admDraw()})}
+  }
   function cloudAct(act,b){
     if(act==='cgoogle'){
       fbInit().then(function(){return fb.auth.signInWithPopup(new firebase.auth.GoogleAuthProvider())}).catch(authErr);
@@ -2830,7 +3002,7 @@
     }
   }
   if(FB_CONFIG){
-    fbInit().then(function(){if(cloudOn())return cloudSync()}).then(function(){if(view==='home')renderHome()},function(){});
+    fbInit().then(function(){fetchCatalog();if(cloudOn())return Promise.all([cloudSync(),checkAdmin()])}).then(function(){if(view==='home')renderHome()},function(){});
     window.addEventListener('online',function(){cloudSync()});
     document.addEventListener('visibilitychange',function(){if(!document.hidden)cloudSync()});
   }
