@@ -1,6 +1,6 @@
 (function(){
   'use strict';
-  var APP_VERSION='58';
+  var APP_VERSION='59';
   var NEED_SCRIPT=8; // має збігатися з SCRIPT_VERSION у apps-script/Code.gs
   // Мова інтерфейсу: українська або англійська (⚙ → Мова). За замовчуванням — мова телефона.
   var LANG='uk';
@@ -2378,12 +2378,14 @@
     var left=Math.ceil((restEnd-Date.now())/1000);
     var t=document.getElementById('restT'),l=document.getElementById('restL');
     if(left>0){t.textContent=mmss(left);l.textContent=T('відпочинок');restEl.classList.remove('over');return}
+    // відпочинок скінчився: таймер не зникає, а рахує, скільки минуло понад нього (до наступного підходу чи «Далі»)
+    t.textContent='+'+mmss(-left);
     if(!restEl.classList.contains('over')){
-      restEl.classList.add('over');t.textContent='0:00';l.textContent=T('час наступного підходу');beep();
+      restEl.classList.add('over');l.textContent=T('час наступного підходу');
+      if(-left<5)beep();
       if(document.hidden)restNotify(true);
-      clearInterval(restIv);restIv=null;
-      setTimeout(function(){if(restEl.classList.contains('over'))hideRest()},8000);
     }
+    if(-left>15*60)hideRest();
   }
   /* ---------- сповіщення про кінець відпочинку, коли апка згорнута ---------- */
   var LSNF='gym.notif.v1',restBgT=null,restNotified=0;
@@ -2735,7 +2737,7 @@
   });
   (function(){
     try{var o=JSON.parse(lsGet(LSRE)||'null');if(!o||!o.end)return;
-      if(o.end>Date.now()-8000){restEnd=o.end;restKey=o.key||'';restEl.hidden=false;restEl.classList.remove('over');restIv=setInterval(tick,250);tick()}
+      if(o.end>Date.now()-15*60000){restEnd=o.end;restKey=o.key||'';restEl.hidden=false;restEl.classList.remove('over');restIv=setInterval(tick,250);tick()}
       else localStorage.removeItem(LSRE);
     }catch(e){}
   })();
