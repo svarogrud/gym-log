@@ -1,12 +1,13 @@
 (function(){
   'use strict';
-  var APP_VERSION='65';
+  var APP_VERSION='66';
   var NEED_SCRIPT=8; // має збігатися з SCRIPT_VERSION у apps-script/Code.gs
   // Мова інтерфейсу: українська або англійська (⚙ → Мова). За замовчуванням — мова телефона.
   var LANG='uk';
   try{LANG=localStorage.getItem('gym.lang.v1')||((navigator.language||'').toLowerCase().indexOf('uk')===0?'uk':'en')}catch(e){LANG=(navigator.language||'').toLowerCase().indexOf('uk')===0?'uk':'en'}
   var LOC=LANG==='en'?'en-GB':'uk-UA';
   var EN={
+"Код тренажера в залі (P20…)": "Machine code in the gym (P20…)",
 "«Синхронізувати» робить вручну те, що апка й так робить сама (при відкритті й за кілька секунд після змін): спершу забирає з акаунта новіше, потім відправляє зміни з цього пристрою. Нічого не перезаписує повністю — по кожному тренуванню й налаштуванню лишається новіша версія.": "“Sync” does by hand what the app does on its own (on open and a few seconds after changes): first it pulls newer data from your account, then sends changes from this device. Nothing is overwritten wholesale — for each workout and setting the newer version wins.",
 "Тут з’являться завершені тренування.": "Finished workouts will appear here.",
 "Тренування зберігаються на телефоні й у вашому акаунті.": "Workouts are stored on the phone and in your account.",
@@ -426,7 +427,7 @@
   /* ---------- програма тренувань ----------
      Джерело правди — вкладки «Програма» і «Дні» в таблиці. Нижче — стартова програма,
      з якої ці вкладки створюються, і яку апка використовує, доки таблицю не підключено. */
-  var PROG_HEAD=['Назва в журналі','Назва в апці','Тип','Дні','Підходи','Повтори','Вага','Примітка','ID','Медіа','Name EN','Або','Суперсет','Налаштування','Нотатка'];
+  var PROG_HEAD=['Назва в журналі','Назва в апці','Тип','Дні','Підходи','Повтори','Вага','Примітка','ID','Медіа','Name EN','Або','Суперсет','Налаштування','Нотатка','Код тренажера'];
   var DAYS_HEAD=['№','Назва','Опис','Колір','Іконка','Порядок','Name EN'];
   var BUILTIN={
     days:[
@@ -538,7 +539,11 @@
     var latin=/[a-z]/i.test(j.split('/')[0])?j.split('/')[0].replace(/\(.*?\)/g,'').trim():'';
     var n2=LANG==='en'?String(r[1]||'').trim():(enName||latin);
     if(n2&&normName(n2)===normName(n))n2='';
-    var d={n:n,n2:n2,j:j||n,days:days,media:String(r[9]||'').trim(),en:enName,alt:normName(r[11]),ss:normName(r[12]),setup:String(r[13]||'').trim(),pnote:String(r[14]||'').trim()};
+    // код тренажера в залі (P14, P20…): окрема колонка, або з назви в журналі / примітки
+    var mc=String(r[15]||'').trim();
+    if(!mc){var mm=/^(P\d+)\b/i.exec(j)||/^(P\d+)\b/i.exec(note);if(mm)mc=mm[1].toUpperCase()}
+    if(mc&&normName(note).indexOf(normName(mc))===0)note=note.slice(mc.length).trim();
+    var d={mc:mc,n:n,n2:n2,j:j||n,days:days,media:String(r[9]||'').trim(),en:enName,alt:normName(r[11]),ss:normName(r[12]),setup:String(r[13]||'').trim(),pnote:String(r[14]||'').trim()};
     if(type.indexOf('кард')===0||type==='cardio'){
       // кардіо: у «Примітці» план як у журналі (15*10*7 або 20 min), у «Повторах» — назви полів через «;»
       d.t='cardio';d.sh=note||'';d.d=note||'';
@@ -1349,7 +1354,7 @@
         f+='<label class="cff" for="cf-'+id+'-'+i+'"><span>'+esc(l)+'</span><input id="cf-'+id+'-'+i+'" type="text" inputmode="decimal" autocomplete="off" value="'+(cv[i]!=null?fw(cv[i]):'')+'" data-ex="'+id+'" data-cf="'+i+'"'+(lk?' readonly':'')+'></label>';
       });
       var cst=on?'done':(lk||cur.finished?'skip':'todo');
-      return '<section class="ex st-'+cst+(on?' fin':'')+(lk?' lk':'')+'" id="c-'+id+'"><div class="exh"><div>'+titleBtn(id,cst)+(d.n2?'<p class="tag"><span class="n2">'+esc(d.n2)+'</span></p>':'')+(!on&&!lk?'<button class="later" data-act="later" data-ex="'+id+T('">Пізніше</button>'):'')+'</div></div>'+
+      return '<section class="ex st-'+cst+(on?' fin':'')+(lk?' lk':'')+'" id="c-'+id+'"><div class="exh"><div>'+titleBtn(id,cst)+(d.n2||d.mc?'<p class="tag">'+(d.mc?'<span class="mcode">'+esc(d.mc)+'</span>':'')+(d.n2?'<span class="n2">'+esc(d.n2)+'</span>':'')+'</p>':'')+(!on&&!lk?'<button class="later" data-act="later" data-ex="'+id+T('">Пізніше</button>'):'')+'</div></div>'+
         '<div class="cardio'+(on?' on':'')+'"><div class="cfr">'+f+'</div>'+
         '<button class="cdone" data-act="cardio" data-ex="'+id+'" aria-pressed="'+on+'"'+(lk?' disabled':'')+'>'+(on?T('Готово ✓'):(lk?T('Пропущено'):T('Позначити')))+'</button></div></section>';
     }
@@ -1362,7 +1367,7 @@
     var doneW=arr.filter(function(x){return x.done}).map(function(x){return x.w}),shownW=doneW.length?doneW[0]:curW(arr);
     var nd=arr.filter(function(q){return q.done}).length,st=all?'done':nd?'part':(lk||cur.finished?'skip':'todo');
     return '<section class="ex st-'+st+(all?' fin':'')+(lk?' lk':'')+'" id="c-'+id+'"><div class="exh"><div>'+titleBtn(id,st,nd,arr.length)+(function(){var su=personal(id,'setup'),tg=d.tag&&!(d.n2&&normName(d.n2).indexOf(normName(d.tag))>=0)&&normName(d.n).indexOf(normName(d.tag))<0?d.tag:'';
-        var t=[d.n2?'<span class="n2">'+esc(d.n2)+'</span>':'',tg?esc(tg):'',su?'⚙ '+esc(su):''].filter(Boolean).join(' · ');return t?'<p class="tag">'+t+'</p>':''})()+
+        var t=[d.n2?'<span class="n2">'+esc(d.n2)+'</span>':'',tg?esc(tg):'',su?'⚙ '+esc(su):''].filter(Boolean).join(' · ');return t||d.mc?'<p class="tag">'+(d.mc?'<span class="mcode">'+esc(d.mc)+'</span>':'')+t+'</p>':''})()+
       (!all&&!lk?'<button class="later" data-act="later" data-ex="'+id+T('">Пізніше</button>'):'')+
       (!nd&&!lk&&similar(id).some(function(o){return !cur.ex[o.id]})?'<button class="later" data-act="swapl" data-ex="'+id+'">⇄ '+T('Замінити')+'</button>':'')+
       (!lk&&(cur.extra||[]).indexOf(id)>=0&&!arr.some(function(x){return x.done})?'<button class="rmx" data-act="rmx" data-ex="'+id+T('">Прибрати з тренування</button>'):'')+'</div>'+
@@ -2150,7 +2155,7 @@
     var d=EX[id],l=lastDoneDate(id);
     return '<button class="row exr'+(drag?' dr':'')+'" data-act="info" data-ex="'+id+'" data-n="'+esc(normName(d.n+' '+(d.n2||'')+' '+(d.j||'')+' '+(d.tag||'')))+'">'+
       '<div class="exi">'+(window.GymAnim&&GymAnim.has(id)?'<span class="dot" aria-hidden="true">▶</span>':'')+'</div>'+
-      '<div><div class="rn">'+esc(d.n)+newBadge(id)+'</div>'+(d.n2?'<div class="rs n2">'+esc(d.n2)+'</div>':'')+'<div class="rs">'+esc(exSummary(id))+'</div></div>'+
+      '<div><div class="rn">'+esc(d.n)+(d.mc?' <span class="mcode">'+esc(d.mc)+'</span>':'')+newBadge(id)+'</div>'+(d.n2?'<div class="rs n2">'+esc(d.n2)+'</div>':'')+'<div class="rs">'+esc(exSummary(id))+'</div></div>'+
       '<div class="rr">'+(l?fmtDate(l)+(l.slice(0,4)!==todayISO().slice(0,4)?'<br>'+l.slice(0,4):''):'—')+'</div>'+
       (drag?'<span class="odrag" aria-label="'+T('Перетягнути')+'">≡</span>':'')+'</button>';
   }
@@ -2368,7 +2373,7 @@
   function openInfo(id){
     var d=EX[id];if(!d)return;
     var q=ytQuery(id);
-    var h='<div class="pkp" role="dialog" aria-label="'+esc(d.n)+'"><div class="pkh"><h2>'+esc(d.n)+T('</h2><button class="back" data-act="pclose" aria-label="Закрити">×</button></div>');
+    var h='<div class="pkp" role="dialog" aria-label="'+esc(d.n)+'"><div class="pkh"><h2>'+esc(d.n)+(d.mc?' <span class="mcode">'+esc(d.mc)+'</span>':'')+T('</h2><button class="back" data-act="pclose" aria-label="Закрити">×</button></div>');
     var sub=[];
     if(d.j&&normName(d.j)!==normName(d.n))sub.push(d.j);
     if(d.n2)sub.unshift(d.n2);
@@ -3002,7 +3007,7 @@
       var p=null;try{p=JSON.parse(lsGet(LSP)||'null')}catch(e){}
       var rows=(p&&p.ex&&p.ex.length?p.ex:(catalogStarter()||STARTER)).map(function(r){return r.slice()});
       // мої особисті налаштування тренажерів і дні — у рядки програми
-      rows.forEach(function(r){var id=r[8];if(!id)return;var o=exNote[id];if(o&&o.setup!=null)r[13]=o.setup;
+      rows.forEach(function(r){while(r.length<PROG_HEAD.length)r.push('');var id=r[8];if(!id)return;if(!r[15]&&EX[id]&&EX[id].mc)r[15]=EX[id].mc;var o=exNote[id];if(o&&o.setup!=null)r[13]=o.setup;
         if(exDays[id]&&exDays[id].days)r[3]=exDays[id].days.map(function(k){return DAYS[k]?String(DAYS[k].num):''}).filter(Boolean).join(', ')});
       adm.rows=rows;
     } else {
@@ -3043,13 +3048,13 @@
     });
     pk.innerHTML=h+'</div></div>';
   }
-  var ADM_F=[[1,'Назва'],[10,'Name EN'],[7,'Підпис (дрібно під назвою)'],[0,'Назва в журналі'],[2,'Тип'],[3,'Дні'],[4,'Підходи'],[5,'Повтори'],[6,'Вага, кг'],[13,'Налаштування тренажера'],[11,'Або (варіанти: однаковий текст)'],[12,'Суперсет (однаковий текст)'],[9,'Медіа (посилання)']];
+  var ADM_F=[[1,'Назва'],[10,'Name EN'],[7,'Підпис (дрібно під назвою)'],[0,'Назва в журналі'],[2,'Тип'],[3,'Дні'],[4,'Підходи'],[5,'Повтори'],[6,'Вага, кг'],[15,'Код тренажера в залі (P20…)'],[13,'Налаштування тренажера'],[11,'Або (варіанти: однаковий текст)'],[12,'Суперсет (однаковий текст)'],[9,'Медіа (посилання)']];
   function admForm(){
     var r=adm.rows[adm.edit],isNewRow=!r[8];
     var h='<div class="pkp" role="dialog"><div class="pkh"><h2>'+esc(r[1]||T('Нова вправа'))+'</h2><button class="back" data-act="admback" aria-label="'+T('Назад')+'">‹</button></div><div class="pform">';
     ADM_F.forEach(function(f){
       var i=f[0],v=r[i]||'';
-      if(adm.m==='cat'&&(i===13||i===0))return;
+      if(adm.m==='cat'&&(i===13||i===0||i===15))return;
       if(i===2){h+='<label>'+T(f[1])+'<select class="in" id="af'+i+'"><option value="сила"'+(v!=='кардіо'?' selected':'')+'>'+T('сила')+'</option><option value="кардіо"'+(v==='кардіо'?' selected':'')+'>'+T('кардіо')+'</option></select></label>';return}
       if(i===3){
         var ds=String(v).split(/\s*,\s*/),list=adm.m==='my'?DAYKEYS.map(function(k){return [String(DAYS[k].num),DAYS[k].n]}):STARTER_DAYS.map(function(d){return [d[0],d[1]]});

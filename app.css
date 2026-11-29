@@ -401,3 +401,6 @@ html.pkopen,html.pkopen body{overflow:hidden}
 .pkp{overscroll-behavior:contain}
 .pk{overscroll-behavior:contain;touch-action:none}
 .pk .pkp{touch-action:pan-y}
+/* код тренажера в залі */
+.mcode{display:inline-block;vertical-align:3px;margin-left:8px;padding:1px 7px;border:1.5px solid currentColor;border-radius:6px;font-family:var(--f-body,inherit);font-size:12px;font-weight:700;letter-spacing:.04em;line-height:1.4;opacity:.75}
+.tag .mcode{margin:0 8px 0 0;vertical-align:1px}
