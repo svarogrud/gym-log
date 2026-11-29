@@ -1,7 +1,7 @@
 // Gym Log service worker.
 // App files: network first (always the newest version when online), cache as the offline fallback.
 // Fonts: cache first.
-const CACHE = 'gym-log-v49';
+const CACHE = 'gym-log-v50';
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'anim.js', 'exinfo.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
@@ -43,4 +43,13 @@ self.addEventListener('fetch', e => {
       .then(hit => hit || (req.mode === 'navigate' ? c.match('index.html') : undefined))
       .then(hit => hit || Response.error()))
   ));
+});
+
+// Натискання на сповіщення «Відпочинок закінчено» — повертає у відкриту апку
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({type: 'window', includeUncontrolled: true}).then(list => {
+    const c = list.find(w => w.url.startsWith(self.registration.scope));
+    return c ? c.focus() : self.clients.openWindow(self.registration.scope);
+  }));
 });

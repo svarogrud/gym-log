@@ -1,12 +1,18 @@
 (function(){
   'use strict';
-  var APP_VERSION='49';
+  var APP_VERSION='50';
   var NEED_SCRIPT=8; // має збігатися з SCRIPT_VERSION у apps-script/Code.gs
   // Мова інтерфейсу: українська або англійська (⚙ → Мова). За замовчуванням — мова телефона.
   var LANG='uk';
   try{LANG=localStorage.getItem('gym.lang.v1')||((navigator.language||'').toLowerCase().indexOf('uk')===0?'uk':'en')}catch(e){LANG=(navigator.language||'').toLowerCase().indexOf('uk')===0?'uk':'en'}
   var LOC=LANG==='en'?'en-GB':'uk-UA';
   var EN={
+"Відпочинок закінчено": "Rest is over",
+"Відпочинок до ": "Resting until ",
+"Час наступного підходу": "Time for the next set",
+"Сповіщу, коли час наступного підходу.": "I'll notify you when it's time for the next set.",
+"Сповіщення, коли закінчився відпочинок (якщо апка згорнута)": "Notify when rest is over (if the app is in the background)",
+"Сповіщення заборонені в налаштуваннях телефона": "Notifications are blocked in the phone settings",
 "ще не було": "not yet",
 "Дні": "Days",
 "Назва, колір і зони на іконці. Вправи в дні додаються з деталей вправи.": "Name, colour and highlighted zones on the icon. Add exercises to a day from the exercise details.",
@@ -1463,6 +1469,7 @@
         T('Ключ тримайте в окремому файлі Token.gs — тоді Code.gs замінюється цілком. Кнопка копіює свіжий Code.gs: в Apps Script виділіть усе в Code.gs, вставте, збережіть і зробіть Deploy → Manage deployments → ✏️ → New version.')+'</p>'+
         '<button class="retry" type="button" data-act="cpscript" id="cpsb">'+T('Скопіювати новий скрипт')+'</button><textarea class="ptxt" id="cpst" hidden readonly></textarea></div>'+
       T('<div class="pkf upd"><div class="sec">Апка</div><p class="sync">Версія ')+APP_VERSION+T('. Якщо після змін нова версія не з’явилась, оновіть вручну. Тренування й налаштування залишаться.</p>')+
+      '<label class="chk"><input type="checkbox" id="notifc"'+(lsGet(LSN)!=='off'?' checked':'')+'> '+T('Сповіщення, коли закінчився відпочинок (якщо апка згорнута)')+'</label>'+
       T('<button class="retry" type="button" data-act="upd" id="updb">Оновити апку</button></div>')+
       '<div class="pkf upd"><div class="sec">Мова · Language</div><div class="langs">'+
       '<button class="retry'+(LANG==='uk'?' on':'')+'" type="button" data-act="lang" data-l="uk">Українська</button>'+
@@ -2217,6 +2224,7 @@
     return Promise.all(jobs).then(function(){o.pending=false;saveExNote();return true},function(){return false});
   }
   pk.addEventListener('change',function(e){
+    if(e.target.id==='notifc'){lsSet(LSN,e.target.checked?'on':'off');if(e.target.checked)try{if(Notification.permission==='default')Notification.requestPermission().then(function(p){if(p==='denied')toast(T('Сповіщення заборонені в налаштуваннях телефона'))});else if(Notification.permission==='denied')toast(T('Сповіщення заборонені в налаштуваннях телефона'))}catch(er){}return}
     var el=e.target;if(el.id!=='exsetup'&&el.id!=='exnote')return;
     var id=el.getAttribute('data-ex'),m=document.getElementById('exnmsg');
     savePersonal(id,el.id==='exsetup'?'setup':'note',String(el.value).trim()).then(function(ok){
@@ -2293,12 +2301,47 @@
     if(left>0){t.textContent=mmss(left);l.textContent=T('відпочинок');restEl.classList.remove('over');return}
     if(!restEl.classList.contains('over')){
       restEl.classList.add('over');t.textContent='0:00';l.textContent=T('час наступного підходу');beep();
+      if(document.hidden)restNotify(true);
       clearInterval(restIv);restIv=null;
       setTimeout(function(){if(restEl.classList.contains('over'))hideRest()},8000);
     }
   }
+  /* ---------- сповіщення про кінець відпочинку, коли апка згорнута ---------- */
+  var LSN='gym.notif.v1',restBgT=null,restNotified=0;
+  function notifOn(){return lsGet(LSN)!=='off'&&'Notification' in window&&'serviceWorker' in navigator}
+  // дозвіл питаємо один раз, на першому відпочинку (це натискання користувача — інакше браузер не покаже запит)
+  function askNotif(){
+    try{if(notifOn()&&Notification.permission==='default'&&!lsGet('gym.notif.asked')){lsSet('gym.notif.asked','1');Notification.requestPermission()}}catch(e){}
+  }
+  function restNotify(done){
+    try{
+      if(!notifOn()||Notification.permission!=='granted')return;
+      if(done&&restNotified===restEnd)return;
+      if(done)restNotified=restEnd;
+      var end=new Date(restEnd).toLocaleTimeString(LOC,{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+      navigator.serviceWorker.ready.then(function(reg){
+        reg.showNotification(done?T('Відпочинок закінчено'):T('Відпочинок до ')+end,{
+          body:done?T('Час наступного підходу')+(cur&&DAYS[cur.day]?' · '+DAYS[cur.day].n:''):T('Сповіщу, коли час наступного підходу.'),
+          tag:'rest',renotify:!!done,silent:!done,requireInteraction:!!done,vibrate:done?[300,150,300,150,300]:undefined,
+          icon:'icons/icon-192.png',badge:'icons/icon-192.png',timestamp:restEnd
+        }).catch(function(){});
+      });
+    }catch(e){}
+  }
+  function clearRestNotif(){
+    try{if('serviceWorker' in navigator)navigator.serviceWorker.ready.then(function(reg){return reg.getNotifications({tag:'rest'})}).then(function(ns){(ns||[]).forEach(function(n){n.close()})})}catch(e){}
+  }
+  document.addEventListener('visibilitychange',function(){
+    clearTimeout(restBgT);restBgT=null;
+    if(document.hidden){
+      if(restIv&&restEnd>Date.now()){
+        restNotify(false);
+        restBgT=setTimeout(function(){if(document.hidden)restNotify(true)},restEnd-Date.now());
+      }
+    } else clearRestNotif();
+  });
   function startRest(sec){
-    ensureAudio();
+    ensureAudio();askNotif();
     restEnd=Date.now()+(sec||restSec)*1000;
     restEl.hidden=false;restEl.classList.remove('over');
     if(restIv)clearInterval(restIv);
