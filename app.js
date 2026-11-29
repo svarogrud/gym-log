@@ -1,6 +1,6 @@
 (function(){
   'use strict';
-  var APP_VERSION='56';
+  var APP_VERSION='57';
   var NEED_SCRIPT=8; // має збігатися з SCRIPT_VERSION у apps-script/Code.gs
   // Мова інтерфейсу: українська або англійська (⚙ → Мова). За замовчуванням — мова телефона.
   var LANG='uk';
@@ -1715,6 +1715,24 @@
     t.textContent=msg;t.classList.add('on');
     clearTimeout(t._h);t._h=setTimeout(function(){t.classList.remove('on')},2200);
   }
+  // Почали вправу не по черзі — ставимо її (з групою) одразу після вже розпочатих і показуємо
+  function jumpQueue(id){
+    var ids=sIds(cur),grp=grpMembers(cur,id,'ss').length>1?grpMembers(cur,id,'ss'):grpMembers(cur,id,'alt');
+    if(grp.indexOf(id)<0)grp=[id];
+    var started=function(x){return grp.indexOf(x)<0&&cur.ex[x]&&anyDone(cur.ex[x])};
+    var first=ids.filter(function(x){return grp.indexOf(x)>=0})[0];
+    var before=ids.slice(0,ids.indexOf(first));
+    if(!before.some(function(x){return !started(x)}))return false; // і так одразу після розпочатих
+    var order=ids.filter(started).concat(ids.filter(function(x){return grp.indexOf(x)>=0})).concat(ids.filter(function(x){return grp.indexOf(x)<0&&!started(x)}));
+    cur.order=order;touch(cur);renderWorkout();
+    var el=document.getElementById('c-'+id);
+    if(el){var top=el.getBoundingClientRect().top+window.scrollY-90;window.scrollTo({top:Math.max(0,top),behavior:'smooth'});el.classList.add('jumped');setTimeout(function(){el.classList.remove('jumped')},1200)}
+    var sm=grpMembers(cur,id,'ss'),i0=cur.ex[id].map(function(x){return x.done}).lastIndexOf(true);
+    var nx=sm.filter(function(y){return y!==id&&cur.ex[y][i0]&&!cur.ex[y][i0].done})[0];
+    if(sm.length>1&&nx){hideRest();toast(T('Тепер: ')+EX[nx].n)}
+    else if(setsDone(cur)<setsTotal(cur))startRest();
+    return true;
+  }
   function renderWorkoutKeep(){var y=window.scrollY;renderWorkout();window.scrollTo(0,y)}
 
   /* ---------- вкладки внизу ---------- */
@@ -2501,7 +2519,10 @@
     else if(act==='set'){
       if(Date.now()-lpFired<700)return;
       var i=parseInt(b.getAttribute('data-i'),10),x=cur.ex[id][i];
-      x.done=!x.done;if(x.done)x.t=Date.now();else delete x.t;touch(cur);refreshCard(id);
+      var firstHit=!x.done&&!anyDone(cur.ex[id]);
+      x.done=!x.done;if(x.done)x.t=Date.now();else delete x.t;touch(cur);
+      if(firstHit&&jumpQueue(id))return;
+      refreshCard(id);
       var focusSel='#c-'+id+' .plate[data-i="'+i+'"]';
       var nb=document.querySelector(focusSel);if(nb&&document.activeElement!==nb)try{nb.focus({preventScroll:true})}catch(er){}
       if(x.done){
