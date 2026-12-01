@@ -1,12 +1,15 @@
 (function(){
   'use strict';
-  var APP_VERSION='66';
+  var APP_VERSION='67';
   var NEED_SCRIPT=8; // має збігатися з SCRIPT_VERSION у apps-script/Code.gs
   // Мова інтерфейсу: українська або англійська (⚙ → Мова). За замовчуванням — мова телефона.
   var LANG='uk';
   try{LANG=localStorage.getItem('gym.lang.v1')||((navigator.language||'').toLowerCase().indexOf('uk')===0?'uk':'en')}catch(e){LANG=(navigator.language||'').toLowerCase().indexOf('uk')===0?'uk':'en'}
   var LOC=LANG==='en'?'en-GB':'uk-UA';
   var EN={
+"У кінець списку?": "Move to the end?",
+"Так": "Yes",
+"Ні": "No",
 "Код тренажера в залі (P20…)": "Machine code in the gym (P20…)",
 "«Синхронізувати» робить вручну те, що апка й так робить сама (при відкритті й за кілька секунд після змін): спершу забирає з акаунта новіше, потім відправляє зміни з цього пристрою. Нічого не перезаписує повністю — по кожному тренуванню й налаштуванню лишається новіша версія.": "“Sync” does by hand what the app does on its own (on open and a few seconds after changes): first it pulls newer data from your account, then sends changes from this device. Nothing is overwritten wholesale — for each workout and setting the newer version wins.",
 "Тут з’являться завершені тренування.": "Finished workouts will appear here.",
@@ -1345,6 +1348,15 @@
   function cfText(id,v){var d=EX[id];return d&&d.min?fw(v[0]).replace(',','.')+' min':v.join('*')}
   // завершене тренування лише для перегляду, доки не натиснути «Редагувати»
   function locked(){return !!(cur&&cur.finished&&!cur.editing)}
+  // Іконки праворуч під вагою: «пізніше» (у кінець списку) і «замінити» — щоб не займали місце під назвою
+  var ICO_LATER='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>';
+  var ICO_SWAP='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5"/></svg>';
+  function cardActs(id,all,nd){
+    var h='';
+    if(!all)h+='<button class="ica" data-act="laterq" data-ex="'+id+'" aria-label="'+T('Пізніше')+'" title="'+T('Пізніше')+'">'+ICO_LATER+'</button>';
+    if(!nd&&similar(id).some(function(o){return !cur.ex[o.id]}))h+='<button class="ica" data-act="swapl" data-ex="'+id+'" aria-label="'+T('Замінити')+'" title="'+T('Замінити')+'">'+ICO_SWAP+'</button>';
+    return h?'<div class="acts">'+h+'</div>':'';
+  }
   function cardHTML(id){
     var d=EX[id],arr=cur.ex[id],lk=locked();
     if(!d||!arr)return '';
@@ -1354,7 +1366,7 @@
         f+='<label class="cff" for="cf-'+id+'-'+i+'"><span>'+esc(l)+'</span><input id="cf-'+id+'-'+i+'" type="text" inputmode="decimal" autocomplete="off" value="'+(cv[i]!=null?fw(cv[i]):'')+'" data-ex="'+id+'" data-cf="'+i+'"'+(lk?' readonly':'')+'></label>';
       });
       var cst=on?'done':(lk||cur.finished?'skip':'todo');
-      return '<section class="ex st-'+cst+(on?' fin':'')+(lk?' lk':'')+'" id="c-'+id+'"><div class="exh"><div>'+titleBtn(id,cst)+(d.n2||d.mc?'<p class="tag">'+(d.mc?'<span class="mcode">'+esc(d.mc)+'</span>':'')+(d.n2?'<span class="n2">'+esc(d.n2)+'</span>':'')+'</p>':'')+(!on&&!lk?'<button class="later" data-act="later" data-ex="'+id+T('">Пізніше</button>'):'')+'</div></div>'+
+      return '<section class="ex st-'+cst+(on?' fin':'')+(lk?' lk':'')+'" id="c-'+id+'"><div class="exh"><div>'+titleBtn(id,cst)+(d.n2||d.mc?'<p class="tag">'+(d.mc?'<span class="mcode">'+esc(d.mc)+'</span>':'')+(d.n2?'<span class="n2">'+esc(d.n2)+'</span>':'')+'</p>':'')+'</div>'+(!on&&!lk?cardActs(id,false,true):'')+'</div>'+
         '<div class="cardio'+(on?' on':'')+'"><div class="cfr">'+f+'</div>'+
         '<button class="cdone" data-act="cardio" data-ex="'+id+'" aria-pressed="'+on+'"'+(lk?' disabled':'')+'>'+(on?T('Готово ✓'):(lk?T('Пропущено'):T('Позначити')))+'</button></div></section>';
     }
@@ -1368,10 +1380,8 @@
     var nd=arr.filter(function(q){return q.done}).length,st=all?'done':nd?'part':(lk||cur.finished?'skip':'todo');
     return '<section class="ex st-'+st+(all?' fin':'')+(lk?' lk':'')+'" id="c-'+id+'"><div class="exh"><div>'+titleBtn(id,st,nd,arr.length)+(function(){var su=personal(id,'setup'),tg=d.tag&&!(d.n2&&normName(d.n2).indexOf(normName(d.tag))>=0)&&normName(d.n).indexOf(normName(d.tag))<0?d.tag:'';
         var t=[d.n2?'<span class="n2">'+esc(d.n2)+'</span>':'',tg?esc(tg):'',su?'⚙ '+esc(su):''].filter(Boolean).join(' · ');return t||d.mc?'<p class="tag">'+(d.mc?'<span class="mcode">'+esc(d.mc)+'</span>':'')+t+'</p>':''})()+
-      (!all&&!lk?'<button class="later" data-act="later" data-ex="'+id+T('">Пізніше</button>'):'')+
-      (!nd&&!lk&&similar(id).some(function(o){return !cur.ex[o.id]})?'<button class="later" data-act="swapl" data-ex="'+id+'">⇄ '+T('Замінити')+'</button>':'')+
       (!lk&&(cur.extra||[]).indexOf(id)>=0&&!arr.some(function(x){return x.done})?'<button class="rmx" data-act="rmx" data-ex="'+id+T('">Прибрати з тренування</button>'):'')+'</div>'+
-      (lk?'<div class="wt lockw"><b class="num">'+fw(shownW)+'</b><span>'+T('кг')+'</span></div></div>':'<div class="wt"><button data-act="wm" data-ex="'+id+T('" aria-label="Менше">−</button><label><input id="w-')+id+'" type="text" inputmode="decimal" value="'+fw(curW(arr))+'" data-ex="'+id+T('" aria-label="Вага, кг"><span>кг</span></label><button data-act="wp" data-ex="')+id+T('" aria-label="Більше">+</button></div></div>'))+
+      (lk?'<div class="wt lockw"><b class="num">'+fw(shownW)+'</b><span>'+T('кг')+'</span></div></div>':'<div class="wt"><button data-act="wm" data-ex="'+id+T('" aria-label="Менше">−</button><label><input id="w-')+id+'" type="text" inputmode="decimal" value="'+fw(curW(arr))+'" data-ex="'+id+T('" aria-label="Вага, кг"><span>кг</span></label><button data-act="wp" data-ex="')+id+T('" aria-label="Більше">+</button></div>')+cardActs(id,all,nd)+'</div>')+
       '<div class="plates">'+p+'</div>'+(!lk&&!hintShown++?'<p class="hint">'+T('Утримуйте підхід, щоб змінити його вагу чи повтори. − і + змінюють вагу наступних підходів.')+'</p>':'')+'</section>';
   }
   function progress(){
@@ -2702,6 +2712,12 @@
     else if(act==='exadd'){closePicker();addEx(id)}
     else if(act==='lang'){try{localStorage.setItem('gym.lang.v1',b.getAttribute('data-l'))}catch(e){}location.reload()}
     else if(act==='info')openInfo(id);
+    else if(act==='laterq'){
+      var box=b.parentNode;box.classList.add('q');
+      box.innerHTML='<span class="actq">'+T('У кінець списку?')+'</span><button class="ica yes" data-act="later" data-ex="'+id+'" aria-label="'+T('Так')+'">✓</button><button class="ica" data-act="laterno" data-ex="'+id+'" aria-label="'+T('Ні')+'">×</button>';
+      clearTimeout(box._t);box._t=setTimeout(function(){if(document.body.contains(box))refreshCard(id)},4000);
+    }
+    else if(act==='laterno')refreshCard(id);
     else if(act==='later'){
       // тренажер зайнятий: вправа (або вся її група) йде в кінець списку цього тренування
       var grpL=grpMembers(cur,id,'ss').length>1?grpMembers(cur,id,'ss'):grpMembers(cur,id,'alt');

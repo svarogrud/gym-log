@@ -404,3 +404,12 @@ html.pkopen,html.pkopen body{overflow:hidden}
 /* код тренажера в залі */
 .mcode{display:inline-block;vertical-align:3px;margin-left:8px;padding:1px 7px;border:1.5px solid currentColor;border-radius:6px;font-family:var(--f-body,inherit);font-size:12px;font-weight:700;letter-spacing:.04em;line-height:1.4;opacity:.75}
 .tag .mcode{margin:0 8px 0 0;vertical-align:1px}
+/* іконки дій на картці — праворуч під вагою */
+.exh{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;align-items:start}
+.exh>div:first-child{grid-row:span 2}
+.exh .acts{grid-column:2;display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:8px}
+.ica{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;color:var(--muted);background:transparent;font-size:18px;font-weight:700}
+.ica svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ica.yes{color:var(--bg);background:var(--accent);border-color:var(--accent)}
+.actq{font-size:13px;color:var(--muted);font-weight:600}
+.exh .acts.q{grid-column:1/-1;grid-row:auto}
