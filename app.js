@@ -1,12 +1,15 @@
 (function(){
   'use strict';
-  var APP_VERSION='68';
+  var APP_VERSION='69';
   var NEED_SCRIPT=8; // має збігатися з SCRIPT_VERSION у apps-script/Code.gs
   // Мова інтерфейсу: українська або англійська (⚙ → Мова). За замовчуванням — мова телефона.
   var LANG='uk';
   try{LANG=localStorage.getItem('gym.lang.v1')||((navigator.language||'').toLowerCase().indexOf('uk')===0?'uk':'en')}catch(e){LANG=(navigator.language||'').toLowerCase().indexOf('uk')===0?'uk':'en'}
   var LOC=LANG==='en'?'en-GB':'uk-UA';
   var EN={
+"Прибрати разом із відміченими підходами?": "Remove it with the ticked sets?",
+"Прибрати з цього тренування?": "Remove from this workout?",
+"Прибрано з тренування": "Removed from the workout",
 "У кінець списку?": "Move to the end?",
 "Так": "Yes",
 "Ні": "No",
@@ -1351,10 +1354,12 @@
   // Іконки праворуч під вагою: «пізніше» (у кінець списку) і «замінити» — щоб не займали місце під назвою
   var ICO_LATER='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>';
   var ICO_SWAP='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5"/></svg>';
+  var ICO_RM='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4.5h4V7M7 7l.8 12.5h8.4L17 7M10.5 11v5M13.5 11v5"/></svg>';
   function cardActs(id,all,nd){
     var h='';
     if(!all)h+='<button class="ica" data-act="laterq" data-ex="'+id+'" aria-label="'+T('Пізніше')+'" title="'+T('Пізніше')+'">'+ICO_LATER+'</button>';
     if(!nd&&similar(id).some(function(o){return !cur.ex[o.id]}))h+='<button class="ica" data-act="swapl" data-ex="'+id+'" aria-label="'+T('Замінити')+'" title="'+T('Замінити')+'">'+ICO_SWAP+'</button>';
+    h+='<button class="ica" data-act="rmq" data-ex="'+id+'" aria-label="'+T('Прибрати з тренування')+'" title="'+T('Прибрати з тренування')+'">'+ICO_RM+'</button>';
     return h?'<div class="acts">'+h+'</div>':'';
   }
   function cardHTML(id){
@@ -1380,7 +1385,7 @@
     var nd=arr.filter(function(q){return q.done}).length,st=all?'done':nd?'part':(lk||cur.finished?'skip':'todo');
     return '<section class="ex st-'+st+(all?' fin':'')+(lk?' lk':'')+'" id="c-'+id+'"><div class="exh"><div>'+titleBtn(id,st,nd,arr.length)+(function(){var su=personal(id,'setup'),tg=d.tag&&!(d.n2&&normName(d.n2).indexOf(normName(d.tag))>=0)&&normName(d.n).indexOf(normName(d.tag))<0?d.tag:'';
         var t=[d.n2?'<span class="n2">'+esc(d.n2)+'</span>':'',tg?esc(tg):'',su?'⚙ '+esc(su):''].filter(Boolean).join(' · ');return t||d.mc?'<p class="tag">'+(d.mc?'<span class="mcode">'+esc(d.mc)+'</span>':'')+t+'</p>':''})()+
-      (!lk&&(cur.extra||[]).indexOf(id)>=0&&!arr.some(function(x){return x.done})?'<button class="rmx" data-act="rmx" data-ex="'+id+T('">Прибрати з тренування</button>'):'')+'</div>'+
+      '</div>'+
       (lk?'<div class="wt lockw"><b class="num">'+fw(shownW)+'</b><span>'+T('кг')+'</span></div></div>':'<div class="wt"><button data-act="wm" data-ex="'+id+T('" aria-label="Менше">−</button><label><input id="w-')+id+'" type="text" inputmode="decimal" value="'+fw(curW(arr))+'" data-ex="'+id+T('" aria-label="Вага, кг"><span>кг</span></label><button data-act="wp" data-ex="')+id+T('" aria-label="Більше">+</button></div></div>'))+
       '<div class="plates">'+p+(lk?'':cardActs(id,all,nd))+'</div>'+(!lk&&!hintShown++?'<p class="hint">'+T('Утримуйте підхід, щоб змінити його вагу чи повтори. − і + змінюють вагу наступних підходів.')+'</p>':'')+'</section>';
   }
@@ -1540,19 +1545,18 @@
     var el=document.getElementById('c-'+id);
     if(el&&el.scrollIntoView)try{el.scrollIntoView({behavior:'smooth',block:'center'})}catch(e){}
   }
+  // прибрати вправу з цього тренування (і заплановану, і додану); у програмі вона лишається
   function removeEx(id){
-    if(!cur||!cur.ex[id]||(cur.extra||[]).indexOf(id)<0)return;
-    if(cur.ex[id].some(function(x){return x.done}))return;
+    if(!cur||!cur.ex[id])return;
     delete cur.ex[id];
-    cur.extra=cur.extra.filter(function(x){return x!==id});
+    cur.extra=(cur.extra||[]).filter(function(x){return x!==id});
+    if(!cur.order)cur.order=sIds(cur);
     if(cur.order)cur.order=cur.order.filter(function(x){return x!==id});
     var d=custom[id];
     if(d&&d.from===cur.key&&!d.ready){
       delete custom[id];delete EX[id];saveLib();
     }
-    touch(cur);
-    var el=document.getElementById('c-'+id);if(el)el.remove();
-    progress();
+    touch(cur);renderWorkoutKeep();
   }
   function createEx(){
     var err=document.getElementById('pkerr');
@@ -2629,7 +2633,7 @@
     else if(act==='ptab')pickTab(b.getAttribute('data-tab'));
     else if(act==='ppick'){addEx(id);closePicker()}
     else if(act==='pnew')createEx();
-    else if(act==='rmx')removeEx(id);
+    else if(act==='rmx'){removeEx(id);toast(T('Прибрано з тренування'))}
     else if(act==='imp'){
       // вибір періоду: старіші імпортовані тренування лишаються як є
       var op=[[30,'Останні 30 днів'],[90,'Останні 3 місяці'],[365,'Останній рік'],[0,'Уся історія']];
@@ -2712,9 +2716,11 @@
     else if(act==='exadd'){closePicker();addEx(id)}
     else if(act==='lang'){try{localStorage.setItem('gym.lang.v1',b.getAttribute('data-l'))}catch(e){}location.reload()}
     else if(act==='info')openInfo(id);
-    else if(act==='laterq'){
+    else if(act==='laterq'||act==='rmq'){
       var box=b.parentNode;box.classList.add('q');
-      box.innerHTML='<span class="actq">'+T('У кінець списку?')+'</span><button class="ica yes" data-act="later" data-ex="'+id+'" aria-label="'+T('Так')+'">✓</button><button class="ica" data-act="laterno" data-ex="'+id+'" aria-label="'+T('Ні')+'">×</button>';
+      var nd0=cur.ex[id]&&cur.ex[id].some(function(x){return x.done});
+      var qt=act==='laterq'?T('У кінець списку?'):(nd0?T('Прибрати разом із відміченими підходами?'):T('Прибрати з цього тренування?'));
+      box.innerHTML='<span class="actq">'+qt+'</span><button class="ica yes" data-act="'+(act==='laterq'?'later':'rmx')+'" data-ex="'+id+'" aria-label="'+T('Так')+'">✓</button><button class="ica" data-act="laterno" data-ex="'+id+'" aria-label="'+T('Ні')+'">×</button>';
       clearTimeout(box._t);box._t=setTimeout(function(){if(document.body.contains(box))refreshCard(id)},4000);
     }
     else if(act==='laterno')refreshCard(id);
