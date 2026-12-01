@@ -413,3 +413,6 @@ html.pkopen,html.pkopen body{overflow:hidden}
 .ica.yes{color:var(--bg);background:var(--accent);border-color:var(--accent)}
 .actq{font-size:13px;color:var(--muted);font-weight:600}
 .exh .acts.q{grid-column:1/-1;grid-row:auto}
+/* іконки «пізніше/замінити» — в рядку з підходами, праворуч */
+.plates .acts{margin:0 0 0 auto;display:flex;gap:8px;align-items:center;align-self:center}
+.plates .acts.q{flex-basis:100%;justify-content:flex-end;margin-top:6px}
