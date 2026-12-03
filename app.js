@@ -1,12 +1,14 @@
 (function(){
   'use strict';
-  var APP_VERSION='69';
+  var APP_VERSION='70';
   var NEED_SCRIPT=8; // має збігатися з SCRIPT_VERSION у apps-script/Code.gs
   // Мова інтерфейсу: українська або англійська (⚙ → Мова). За замовчуванням — мова телефона.
   var LANG='uk';
   try{LANG=localStorage.getItem('gym.lang.v1')||((navigator.language||'').toLowerCase().indexOf('uk')===0?'uk':'en')}catch(e){LANG=(navigator.language||'').toLowerCase().indexOf('uk')===0?'uk':'en'}
   var LOC=LANG==='en'?'en-GB':'uk-UA';
   var EN={
+"Сховати": "Hide",
+"підхід": "set",
 "Прибрати разом із відміченими підходами?": "Remove it with the ticked sets?",
 "Прибрати з цього тренування?": "Remove from this workout?",
 "Прибрано з тренування": "Removed from the workout",
@@ -2444,9 +2446,22 @@
     }catch(e){}
     try{if(navigator.vibrate)navigator.vibrate([200,100,200])}catch(e){}
   }
+  // після «Далі» таймер рахує тривалість підходу (від нуля вгору), доки не відмітите підхід
+  var setStart=0;
+  function startSetTimer(at){
+    if(restIv)clearInterval(restIv);
+    setStart=at||Date.now();restEl.querySelector('.go').textContent=T('Сховати');restEl.hidden=false;restEl.classList.remove('over');restEl.classList.add('setm');
+    lsSet(LSRE,JSON.stringify({set:setStart,key:cur&&cur.key||restKey}));
+    restIv=setInterval(tick,250);tick();
+  }
   function tick(){
-    var left=Math.ceil((restEnd-Date.now())/1000);
     var t=document.getElementById('restT'),l=document.getElementById('restL');
+    if(setStart){
+      var el=Math.floor((Date.now()-setStart)/1000);t.textContent=mmss(el);l.textContent=T('підхід');
+      if(el>15*60)hideRest();
+      return;
+    }
+    var left=Math.ceil((restEnd-Date.now())/1000);
     if(left>0){t.textContent=mmss(left);l.textContent=T('відпочинок');restEl.classList.remove('over');return}
     // відпочинок скінчився: таймер не зникає, а рахує, скільки минуло понад нього (до наступного підходу чи «Далі»)
     t.textContent='+'+mmss(-left);
@@ -2500,11 +2515,12 @@
   function startRest(sec){
     ensureAudio();askNotif();
     restEnd=Date.now()+(sec||restSec)*1000;restKey=cur&&cur.key||restKey;saveRestEnd();
+    setStart=0;restEl.classList.remove('setm');restEl.querySelector('.go').textContent=T('Далі');
     restEl.hidden=false;restEl.classList.remove('over');
     if(restIv)clearInterval(restIv);
     restIv=setInterval(tick,250);tick();
   }
-  function hideRest(){restEl.hidden=true;restEl.classList.remove('over');if(restIv){clearInterval(restIv);restIv=null}try{localStorage.removeItem(LSRE)}catch(e){}}
+  function hideRest(){restEl.hidden=true;setStart=0;restEl.classList.remove('over','setm');if(restIv){clearInterval(restIv);restIv=null}try{localStorage.removeItem(LSRE)}catch(e){}}
   function adjustRest(d){
     if(restEl.classList.contains('over')){startRest(Math.max(15,d));return}
     restEnd+=d*1000;restSec=Math.max(15,restSec+d);lsSet(LSR,String(restSec));saveRestEnd();tick();
@@ -2806,7 +2822,7 @@
   restEl.addEventListener('click',function(e){
     var b=e.target.closest('[data-act]');if(!b)return;
     var a=b.getAttribute('data-act');
-    if(a==='rm')adjustRest(-15);else if(a==='rp')adjustRest(15);else if(a==='rs')hideRest();
+    if(a==='rm')adjustRest(-15);else if(a==='rp')adjustRest(15);else if(a==='rs'){if(setStart)hideRest();else{clearRestNotif();startSetTimer()}}
   });
   // натискання на час поза тренуванням — назад у тренування
   restEl.addEventListener('click',function(e){
@@ -2814,8 +2830,9 @@
     var s=sessions[restKey];if(s&&!s.finished)openSession(s);
   });
   (function(){
-    try{var o=JSON.parse(lsGet(LSRE)||'null');if(!o||!o.end)return;
-      if(o.end>Date.now()-15*60000){restEnd=o.end;restKey=o.key||'';restEl.hidden=false;restEl.classList.remove('over');restIv=setInterval(tick,250);tick()}
+    try{var o=JSON.parse(lsGet(LSRE)||'null');if(!o||(!o.end&&!o.set))return;
+      if(o.set&&o.set>Date.now()-15*60000){restKey=o.key||'';startSetTimer(o.set)}
+      else if(o.end>Date.now()-15*60000){restEnd=o.end;restKey=o.key||'';restEl.hidden=false;restEl.classList.remove('over');restIv=setInterval(tick,250);tick()}
       else localStorage.removeItem(LSRE);
     }catch(e){}
   })();
