@@ -1,6 +1,6 @@
 (function(){
   'use strict';
-  var APP_VERSION='70';
+  var APP_VERSION='71';
   var NEED_SCRIPT=8; // має збігатися з SCRIPT_VERSION у apps-script/Code.gs
   // Мова інтерфейсу: українська або англійська (⚙ → Мова). За замовчуванням — мова телефона.
   var LANG='uk';

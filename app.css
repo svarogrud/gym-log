@@ -418,4 +418,4 @@ html.pkopen,html.pkopen body{overflow:hidden}
 .plates .acts.q{flex-basis:100%;justify-content:flex-end;margin-top:6px}
 /* після «Далі»: таймер підходу — без ±15, кнопка ховає таймер */
 .rest.setm [data-act="rm"],.rest.setm [data-act="rp"]{visibility:hidden}
-.rest.setm .rt{color:var(--accent)}
+.rest.setm .rt{color:color-mix(in srgb,var(--done) 72%,var(--bg))}
