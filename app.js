@@ -1,6 +1,6 @@
 (function(){
   'use strict';
-  var APP_VERSION='71';
+  var APP_VERSION='72';
   var NEED_SCRIPT=8; // має збігатися з SCRIPT_VERSION у apps-script/Code.gs
   // Мова інтерфейсу: українська або англійська (⚙ → Мова). За замовчуванням — мова телефона.
   var LANG='uk';
@@ -3150,6 +3150,17 @@
   }
 
   autoFinish();
+  // Посилання з віджета: #day-A (або #day-1) відкриває цей день — триває тренування, то його
+  function openDayLink(){
+    var m=/^#day-([A-Za-z]|\d+)$/.exec(location.hash||'');if(!m)return;
+    history.replaceState(null,'',location.pathname+location.search);
+    var k=/\d/.test(m[1])?dayKey(m[1]):m[1].toUpperCase();if(!DAYS[k])return;
+    var key=todayISO()+'_'+k,s=sessions[key];
+    if(!s){s=newSession(k);s.draft=true}
+    closePicker();openSession(s);
+  }
+  window.addEventListener('hashchange',openDayLink);
+  setTimeout(openDayLink,0);
   (function(){
     var h=location.hash||'';if(h.indexOf('#setup=')!==0)return;
     var sc=decodeSetup(h);history.replaceState(null,'',location.pathname+location.search);
