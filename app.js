@@ -1,6 +1,6 @@
 (function(){
   'use strict';
-  var APP_VERSION='73';
+  var APP_VERSION='74';
   var NEED_SCRIPT=8; // має збігатися з SCRIPT_VERSION у apps-script/Code.gs
   // Мова інтерфейсу: українська або англійська (⚙ → Мова). За замовчуванням — мова телефона.
   var LANG='uk';
@@ -14,6 +14,11 @@
 "Прибрано з тренування": "Removed from the workout",
 "У кінець списку?": "Move to the end?",
 "Так": "Yes",
+"Пізніше": "Later",
+"Прибрати з тренування": "Remove from workout",
+"Далі": "Next",
+" вправ": " exercises",
+". Завантажую програму…": ". Loading the program…",
 "Ні": "No",
 "Код тренажера в залі (P20…)": "Machine code in the gym (P20…)",
 "«Синхронізувати» робить вручну те, що апка й так робить сама (при відкритті й за кілька секунд після змін): спершу забирає з акаунта новіше, потім відправляє зміни з цього пристрою. Нічого не перезаписує повністю — по кожному тренуванню й налаштуванню лишається новіша версія.": "“Sync” does by hand what the app does on its own (on open and a few seconds after changes): first it pulls newer data from your account, then sends changes from this device. Nothing is overwritten wholesale — for each workout and setting the newer version wins.",
@@ -432,6 +437,9 @@
     "Є нова версія апки. Натисніть, щоб оновити": "A new version is available. Tap to update"
     };
   function T(s){return LANG==='en'&&EN[s]!=null?EN[s]:s}
+  var EN_W={'ноги':'legs','сідниці':'glutes','спина':'back','плечі':'shoulders','прес':'abs','груди':'chest','руки':'arms','біцепс':'biceps','трицепс':'triceps','кардіо':'cardio','розминка':'warm-up','підтягування':'pull-ups','бруси':'dips','ікри':'calves'};
+  // «ноги, сідниці» → «legs, glutes» (слова, яких нема в словнику, лишаються як є)
+  function TW(s){if(LANG!=='en'||!s)return s;return String(s).replace(/[А-Яа-яІіЇїЄєҐґ’']+/g,function(w){var t=EN_W[w.toLowerCase()];return t?(w.charAt(0)===w.charAt(0).toUpperCase()&&w.charAt(0)!==w.charAt(0).toLowerCase()?t.charAt(0).toUpperCase()+t.slice(1):t):w})}
   /* ---------- програма тренувань ----------
      Джерело правди — вкладки «Програма» і «Дні» в таблиці. Нижче — стартова програма,
      з якої ці вкладки створюються, і яку апка використовує, доки таблицю не підключено. */
@@ -591,7 +599,7 @@
       var col=hexOk(r[3])?hexNorm(r[3]):'#cccccc';
       var dn=String(r[1]||T('День ')+r[0]).trim();
       if(LANG==='en')dn=String(r[6]||'').trim()||({'ноги':'Legs','плечі та спина':'Shoulders & back','груди та руки':'Chest & arms'}[normName(dn)])||dn;
-      DAYS[k]={n:dn,num:parseInt(r[0],10),sub:String(r[2]||'').trim(),ids:[],color:col,icon:String(r[4]||'').trim(),
+      DAYS[k]={n:dn,num:parseInt(r[0],10),sub:TW(String(r[2]||'').trim()),ids:[],color:col,icon:String(r[4]||'').trim(),
         order:String(r[5]||'').split(/[,;\s]+/).filter(Boolean)};
       DAYKEYS.push(k);
     });
@@ -1458,7 +1466,7 @@
   }
   function altHTML(m){
     var c=altChoice(cur,m[0]),g=EX[m[0]].alt,lk=locked();
-    var h='<div class="grp altg" id="g-'+m[0]+'"><div class="grph"><span>'+esc(g.charAt(0).toUpperCase()+g.slice(1))+'</span><span class="seg">';
+    var h='<div class="grp altg" id="g-'+m[0]+'"><div class="grph"><span>'+esc(TW(g.charAt(0).toUpperCase()+g.slice(1)))+'</span><span class="seg">';
     m.forEach(function(x){h+='<button class="sgb'+(x===c?' on':'')+'" data-act="alt" data-ex="'+x+'" data-g="'+m[0]+'"'+(lk?' disabled':'')+'>'+esc(EX[x].n)+'</button>'});
     return h+'</span></div>'+cardHTML(c)+'</div>';
   }
@@ -2844,6 +2852,7 @@
     var rl=document.getElementById('restL');if(rl)rl.textContent='rest';
     [['rm','Minus 15 seconds'],['rp','Plus 15 seconds']].forEach(function(x){var el=restEl.querySelector('[data-act="'+x[0]+'"]');if(el)el.setAttribute('aria-label',x[1])});
     var nx=restEl.querySelector('[data-act="rs"]');if(nx)nx.textContent='Next';
+    var tb=document.getElementById('tabs');if(tb)tb.setAttribute('aria-label','Sections');
   }
   // Офлайн-режим і запис того, що не дійшло до таблиці
   // гортання місяців свайпом по календарю
