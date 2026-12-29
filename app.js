@@ -1,6 +1,6 @@
 (function(){
   'use strict';
-  var APP_VERSION='75';
+  var APP_VERSION='76';
   var NEED_SCRIPT=8; // має збігатися з SCRIPT_VERSION у apps-script/Code.gs
   // Мова інтерфейсу: українська або англійська (⚙ → Мова). За замовчуванням — мова телефона.
   var LANG='uk';
@@ -14,6 +14,7 @@
 "Прибрано з тренування": "Removed from the workout",
 "У кінець списку?": "Move to the end?",
 "Так": "Yes",
+"Зал": "Gym",
 "Пізніше": "Later",
 "Прибрати з тренування": "Remove from workout",
 "Далі": "Next",
