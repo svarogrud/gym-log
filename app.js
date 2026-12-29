@@ -1,6 +1,6 @@
 (function(){
   'use strict';
-  var APP_VERSION='74';
+  var APP_VERSION='75';
   var NEED_SCRIPT=8; // має збігатися з SCRIPT_VERSION у apps-script/Code.gs
   // Мова інтерфейсу: українська або англійська (⚙ → Мова). За замовчуванням — мова телефона.
   var LANG='uk';
@@ -952,13 +952,37 @@
     Object.keys(sessions).forEach(function(k){var s=sessions[k];if(s.day===day&&s.finished&&(!best||s.date>best.date))best=s});
     return best;
   }
+  // Останнє тренування з відміченими підходами (завершене чи ні); day — лише цього дня
+  function lastDone(day,id){
+    var best=null;
+    Object.keys(sessions).forEach(function(k){var s=sessions[k];
+      if(s===cur||s.draft||s.del||!s.ex||(day&&s.day!==day))return;
+      var ok=id?(s.ex[id]&&anyDone(s.ex[id])):Object.keys(s.ex).some(function(x){return anyDone(s.ex[x])});
+      if(ok&&(!best||s.date>best.date||(s.date===best.date&&(s.updated||0)>(best.updated||0))))best=s});
+    return best;
+  }
+  // Послідовність, у якій вправи справді робили минулого разу: за часом першого підходу,
+  // невиконані лишаються на своїх місцях, нові вправи дня — в кінці
+  function prevOrder(day,base){
+    var p=lastDone(day);if(!p)return null;
+    var man=dayOrd[day];if(man&&man.at&&man.at>(p.finished||p.updated||0))return null; // порядок змінили вручну пізніше
+    var ids=sIds(p).filter(function(id){return base.indexOf(id)>=0});
+    var t0=function(id){var m=Infinity;(p.ex[id]||[]).forEach(function(x){if(x.done&&x.t&&x.t<m)m=x.t});return m};
+    var pos={};ids.forEach(function(id,i){pos[id]=i});
+    var done=ids.filter(function(id){return t0(id)<Infinity}).sort(function(a,b){return t0(a)-t0(b)||pos[a]-pos[b]});
+    var di=0,res=ids.map(function(id){return t0(id)<Infinity?done[di++]:id}); // невиконані лишаються на своїх місцях
+    base.forEach(function(id){if(res.indexOf(id)<0)res.push(id)});
+    return res;
+  }
   function newSession(day){
-    var prev=lastFinished(day), ex={}, ord=orderFor(day);
+    var ex={}, base=orderFor(day), ord=prevOrder(day,base)||base;
     ord.forEach(function(id){
       var d=EX[id];
-      var p=prev&&prev.ex[id];
-      if(d.t==='cardio'){ex[id]=[{done:false,v:p&&p[0]?cfVals(id,p[0]):d.cf.slice()}];return}
-      ex[id]=d.s.map(function(x,i){var q=p&&(p[i]||p[p.length-1]);return {w:(q&&typeof q.w==='number')?q.w:x[1],done:false}});
+      // вага й повтори — з останнього разу, коли цю вправу робили (у будь-який день)
+      var ps=lastDone(day,id)||lastDone(null,id),p=ps&&ps.ex[id],pd=p&&p.filter(function(x){return x.done});
+      if(pd&&!pd.length)pd=null;
+      if(d.t==='cardio'){var c=pd&&pd[0]||p&&p[0];ex[id]=[{done:false,v:c?cfVals(id,c):d.cf.slice()}];return}
+      ex[id]=d.s.map(function(x,i){var q=pd&&(pd[i]||pd[pd.length-1]),o={w:(q&&typeof q.w==='number')?q.w:x[1],done:false};if(q&&q.r!=null)o.r=q.r;return o});
     });
     var date=todayISO();
     return {key:date+'_'+day,day:day,date:date,started:Date.now(),finished:0,updated:Date.now(),ex:ex,extra:[],order:ord.slice()};
