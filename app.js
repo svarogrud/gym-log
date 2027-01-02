@@ -1,6 +1,6 @@
 (function(){
   'use strict';
-  var APP_VERSION='82';
+  var APP_VERSION='83';
   var NEED_SCRIPT=8; // має збігатися з SCRIPT_VERSION у apps-script/Code.gs
   // Мова інтерфейсу: українська або англійська (⚙ → Мова). За замовчуванням — мова телефона.
   var LANG='uk';
@@ -14,6 +14,12 @@
 "Прибрано з тренування": "Removed from the workout",
 "У кінець списку?": "Move to the end?",
 "Так": "Yes",
+"Годинник (Wear OS)": "Watch (Wear OS)",
+"Пароль уже є — на годиннику входьте з цією поштою й паролем. Можна задати новий:": "A password is set — sign in on the watch with this email and password. You can set a new one:",
+"На годиннику вхід поштою й паролем. Задайте пароль для цього акаунта:": "The watch signs in with email and password. Set a password for this account:",
+"Зберегти пароль": "Save password",
+"Готово. На годиннику: ": "Done. On the watch: ",
+"Треба свіжий вхід: вийдіть, увійдіть знову і повторіть.": "Needs a fresh sign-in: sign out, sign in again and retry.",
 "Почати вправу": "Start exercise",
 "Вправу розпочато, скасувати": "Exercise started, undo",
 "початок вправи": "exercise start",
@@ -993,7 +999,7 @@
   }
 
   /* ---------- local storage ---------- */
-  function touch(s){s.updated=Date.now();if(s.editing)s._chg=true;if(s.draft)return;saveLocal()}
+  function touch(s){s.updated=Date.now();if(s.editing)s._chg=true;if(s===cur)liveSoon();if(s.draft)return;saveLocal()}
   function touchLib(id){var d=custom[id];if(!d)return;d.updated=Date.now();saveLib()}
 
   /* ---------- backup to Google Sheets ---------- */
@@ -2506,7 +2512,7 @@
   var setStart=0;
   function startSetTimer(at){
     if(restIv)clearInterval(restIv);
-    setStart=at||Date.now();restEl.querySelector('.go').textContent=T('Сховати');restEl.hidden=false;restEl.classList.remove('over');restEl.classList.add('setm');
+    setStart=at||Date.now();restToSession({set:setStart});restEl.querySelector('.go').textContent=T('Сховати');restEl.hidden=false;restEl.classList.remove('over');restEl.classList.add('setm');
     lsSet(LSRE,JSON.stringify({set:setStart,key:cur&&cur.key||restKey}));
     restIv=setInterval(tick,250);tick();
   }
@@ -2570,13 +2576,13 @@
   var restKey='';
   function startRest(sec){
     ensureAudio();askNotif();
-    restEnd=Date.now()+(sec||restSec)*1000;restKey=cur&&cur.key||restKey;saveRestEnd();
+    restEnd=Date.now()+(sec||restSec)*1000;restKey=cur&&cur.key||restKey;saveRestEnd();restToSession({end:restEnd});
     setStart=0;restEl.classList.remove('setm');restEl.querySelector('.go').textContent=T('Далі');
     restEl.hidden=false;restEl.classList.remove('over');
     if(restIv)clearInterval(restIv);
     restIv=setInterval(tick,250);tick();
   }
-  function hideRest(){restEl.hidden=true;setStart=0;restEl.classList.remove('over','setm');if(restIv){clearInterval(restIv);restIv=null}try{localStorage.removeItem(LSRE)}catch(e){}}
+  function hideRest(){if(!restEl.hidden)restToSession(null);restEl.hidden=true;setStart=0;restEl.classList.remove('over','setm');if(restIv){clearInterval(restIv);restIv=null}try{localStorage.removeItem(LSRE)}catch(e){}}
   function adjustRest(d){
     if(restEl.classList.contains('over')){startRest(Math.max(15,d));return}
     restEnd+=d*1000;restSec=Math.max(15,restSec+d);lsSet(LSR,String(restSec));saveRestEnd();tick();
@@ -2588,7 +2594,7 @@
   document.addEventListener('visibilitychange',function(){if(!document.hidden&&view==='workout')lock();if(!document.hidden&&restIv)tick()});
 
   /* ---------- actions ---------- */
-  function openSession(s){cur=s;renderWorkout();lock()}
+  function openSession(s){cur=s;renderWorkout();lock();liveSoon();watchCur()}
   function stepWeight(id,dir){
     var arr=cur.ex[id],w=Math.max(0,Math.round((curW(arr)+dir)*100)/100);
     arr.forEach(function(x){if(!x.done)x.w=w});
@@ -2641,7 +2647,7 @@
     }else if(act==='begin'){beginDraft(true)}
     else if(act==='pfsync'){pfSync.err='';var sb=b;sb.disabled=true;sb.textContent=T('Синхронізую…');syncProfile().then(function(){if(view==='me')renderMe()})}
     else if(/^adm/.test(act||''))admAct(act,b);
-    else if(act==='cgoogle'||act==='cmail'||act==='csync'||act==='cout'||act==='cout2')cloudAct(act,b);
+    else if(act==='cgoogle'||act==='cmail'||act==='csync'||act==='cout'||act==='cout2'||act==='cwpw')cloudAct(act,b);
     else if(act==='fdel'){var fq=document.getElementById('fdelq');if(fq)fq.hidden=false}
     else if(act==='fdel2'){if(cur&&sessions[cur.key]){delete sessions[cur.key];saveLocal()}toast(T('Тренування видалено'));renderHome()}
     else if(act==='daysed')openDaysEditor();
@@ -2986,6 +2992,7 @@
           if(u&&cs.uid!==u.uid)adoptAccount(u);
           if(u){cs.email=u.email||'';saveCs()}
           if(first){first=false;ok()}else{if(u){cloudSync();checkAdmin().then(rerenderCloud)}else isAdmin=false;rerenderCloud()}
+          if(u&&cur&&view==='workout'){watchCur();liveSoon()}
         });
       });
     });
@@ -3005,6 +3012,58 @@
     cloudMuted=false;sessions={};cs.kvat={};
   }
   function userRef(){return fb.db.collection('users').doc(fbUser.uid)}
+  /* ---------- годинник (Wear OS) ----------
+     Годинник читає users/{uid}/kv/live (назви й порядок вправ поточного тренування, відпочинок)
+     і саме тренування users/{uid}/s/{key}; відмічає підходи й пише тренування назад.
+     Телефон слухає зміни цього тренування й одразу їх показує. */
+  var liveT=null,curUnsub=null,curUnsubKey='',applyingRemote=false;
+  function restToSession(o){
+    if(!cur||applyingRemote||cur.finished)return;
+    var was=JSON.stringify(cur.rest||null),now=JSON.stringify(o||null);if(was===now)return;
+    if(o)cur.rest=o;else delete cur.rest;touch(cur);
+  }
+  function liveSoon(){if(!FB_CONFIG)return;clearTimeout(liveT);liveT=setTimeout(writeLive,1200)}
+  function writeLive(){
+    if(!cloudOn()||!cur)return;
+    var items=sIds(cur).filter(function(id){var d=EX[id];if(!d||d.t==='cardio')return false;
+      var g=d.alt;if(g&&cur.alt&&cur.alt[g]&&cur.alt[g]!==id)return false;return true}).map(function(id){
+      var d=EX[id],g=grpMembers(cur,id,'ss');
+      return {id:id,n:d.n,n2:d.n2||'',mc:d.mc||'',r:cur.ex[id].map(function(x,i){return repsOf(id,i,x)}),g:d.alt||'',ss:g.length>1?g[0]:''};
+    });
+    var dd=dayOf(cur.day),o={key:cur.key,day:cur.day,dn:dd&&dd.n||'',rest:restSec,lang:LANG,items:items,fin:!!cur.finished,s:cur};
+    userRef().collection('kv').doc('live').set({j:JSON.stringify(o),u:Date.now()}).catch(function(){});
+  }
+  // зміни з годинника: поточне тренування в хмарі новіше — беремо його
+  function watchCur(){
+    if(!cloudOn()||!cur){return}
+    if(curUnsub&&curUnsubKey===cur.key)return;
+    if(curUnsub){curUnsub();curUnsub=null}
+    curUnsubKey=cur.key;
+    curUnsub=userRef().collection('s').doc(cur.key).onSnapshot(function(doc){
+      if(!doc.exists||doc.metadata.hasPendingWrites)return;
+      var r=doc.data();if(!r||!r.j||r.del||!cur||cur.key!==doc.id)return;
+      if(r.u<=(cur.updated||0))return;
+      var s2;try{s2=JSON.parse(r.j)}catch(e){return}
+      if(JSON.stringify(s2)===JSON.stringify(cur))return;
+      applyingRemote=true;
+      delete cur.draft;
+      Object.keys(cur).forEach(function(k){delete cur[k]});Object.keys(s2).forEach(function(k){cur[k]=s2[k]});
+      sessions[cur.key]=cur;cs.pushed[cur.key]=r.u;saveCs();cloudMuted=true;saveLocal();cloudMuted=false;
+      var rs=cur.rest;
+      if(rs&&rs.end&&rs.end>Date.now()-15*60000){if(Math.abs((restEnd||0)-rs.end)>1500||restEl.hidden){startRest(Math.max(1,(rs.end-Date.now())/1000));restEnd=rs.end;saveRestEnd()}}
+      else if(rs&&rs.set){if(setStart!==rs.set)startSetTimer(rs.set)}
+      else if(!restEl.hidden)hideRest();
+      applyingRemote=false;
+      if(view==='workout')renderWorkoutKeep();
+    },function(){});
+  }
+  function watchPwHTML(){
+    var u=fb&&fb.auth&&fb.auth.currentUser,has=u&&u.providerData.some(function(p){return p.providerId==='password'});
+    return '<details class="cmail"><summary>'+T('Годинник (Wear OS)')+'</summary>'+
+      '<p class="sync">'+(has?T('Пароль уже є — на годиннику входьте з цією поштою й паролем. Можна задати новий:'):T('На годиннику вхід поштою й паролем. Задайте пароль для цього акаунта:'))+'</p>'+
+      '<label for="wpw">'+T('Пароль')+' ('+esc(cs.email||'')+')<input class="in" id="wpw" type="password" autocomplete="new-password" minlength="6"></label>'+
+      '<button class="retry" type="button" data-act="cwpw">'+T('Зберегти пароль')+'</button><p class="pkerr" id="cerr2" role="status"></p></details>';
+  }
   // Синхронізація: спершу забираємо новіше з хмари, потім відправляємо своє
   function cloudSync(){
     if(!cloudOn()||navigator.onLine===false)return Promise.resolve();
@@ -3073,7 +3132,7 @@
         (cs.err?'<span class="pfe">'+T('Не синхронізовано: ')+esc(cs.err)+'</span>':cs.at?T('Синхронізовано о ')+new Date(cs.at).toLocaleTimeString(LOC,{hour:'2-digit',minute:'2-digit'})+'.':'')+'</p>'+
         (isAdmin?'<div class="admin"><b>'+T('Адмін')+'</b><div class="langs"><button class="retry" type="button" data-act="adm" data-m="my">'+T('Моя програма')+'</button><button class="retry" type="button" data-act="adm" data-m="cat">'+T('Каталог для всіх')+'</button></div></div>':'')+
         '<div class="langs"><button class="retry" type="button" data-act="csync">'+T('Синхронізувати')+'</button>'+
-        '<button class="retry" type="button" data-act="cout">'+T('Вийти')+'</button></div>'+
+        '<button class="retry" type="button" data-act="cout">'+T('Вийти')+'</button></div>'+watchPwHTML()+
         '<p class="sync">'+T('«Синхронізувати» робить вручну те, що апка й так робить сама (при відкритті й за кілька секунд після змін): спершу забирає з акаунта новіше, потім відправляє зміни з цього пристрою. Нічого не перезаписує повністю — по кожному тренуванню й налаштуванню лишається новіша версія.')+'</p>'+
         '<p class="sync" id="coutq" hidden>'+T('Тренування з цього пристрою буде прибрано — вони лишаються в акаунті й повернуться, коли ввійдете знову.')+' <button class="lnk" data-act="cout2">'+T('Так, вийти')+'</button></p>';
     } else {
@@ -3203,6 +3262,17 @@
       fbInit().then(function(){return b.getAttribute('data-new')==='1'?fb.auth.createUserWithEmailAndPassword(em,pw):fb.auth.signInWithEmailAndPassword(em,pw)}).catch(authErr);
     } else if(act==='csync'){b.disabled=true;b.textContent=T('Синхронізую…');cloudSync().then(rerenderCloud)}
     else if(act==='cout'){var q=document.getElementById('coutq');if(q)q.hidden=false}
+    else if(act==='cwpw'){
+      var u=fb.auth.currentUser,np=document.getElementById('wpw').value||'',el=document.getElementById('cerr2');
+      if(!u||!u.email)return;if(np.length<6){if(el)el.textContent=T('Пароль закороткий (мінімум 6 символів).');return}
+      var has=u.providerData.some(function(p){return p.providerId==='password'});
+      (has?u.updatePassword(np):u.linkWithCredential(firebase.auth.EmailAuthProvider.credential(u.email,np))).then(function(){
+        if(el)el.textContent=T('Готово. На годиннику: ')+u.email;
+      }).catch(function(e){
+        if(e&&e.code==='auth/requires-recent-login'){if(el)el.textContent=T('Треба свіжий вхід: вийдіть, увійдіть знову і повторіть.');return}
+        authErr(e);
+      });
+    }
     else if(act==='cout2'){
       b.disabled=true;
       cloudSync().then(function(){return fb.auth.signOut()}).then(function(){wipeLocal();cs={uid:'',email:'',pulled:0,pushed:{},kvat:{},at:0,err:''};saveCs();location.reload()});
