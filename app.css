@@ -116,8 +116,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 .rest .rt{font-family:var(--f-display);font-weight:800;font-size:40px;line-height:1;min-width:84px}
 .rest .rl{font-size:12px;letter-spacing:.1em;text-transform:uppercase;opacity:.7;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rest button{border:1px solid color-mix(in srgb,var(--bg) 40%,transparent);border-radius:8px;min-height:56px;min-width:64px;padding:0 12px;font-weight:700;font-size:19px;touch-action:manipulation}
-.rest .go{min-width:92px}
-@media (max-width:400px){.rest{gap:8px}.rest .rl{display:none}.rest .rt{flex:1;min-width:0}.rest button{min-width:58px}.rest .go{min-width:80px}}
+.rest .go{min-width:132px;min-height:68px;font-size:22px;border-radius:10px}
+@media (max-width:400px){.rest{gap:8px}.rest .rl{display:none}.rest .rt{flex:1;min-width:0}.rest button{min-width:58px}.rest .go{min-width:112px}}
 .rest .go{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .rest.over .rt{color:var(--accent)}
 .bkbox{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
