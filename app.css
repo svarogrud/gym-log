@@ -239,6 +239,10 @@ svg.anim .pl{fill:none;stroke:var(--muted);stroke-width:3}
 .plate{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 .exttl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .stm{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:800;line-height:1}
+button.stm{width:36px;height:36px;margin:-4px 0;padding:0;background:none;color:var(--accent);font-size:14px;cursor:pointer;touch-action:manipulation;box-shadow:0 0 0 7px transparent}
+button.stm.todo{border:2.5px dashed var(--muted)}
+button.stm.go{border:2.5px solid var(--accent);background:color-mix(in srgb,var(--accent) 18%,transparent)}
+button.stm:active{transform:scale(.92)}
 .stm.done{background:var(--done);color:var(--bg)}
 .stm.part{border:2.5px solid var(--accent);background:conic-gradient(var(--accent) 0 50%,transparent 50% 100%)}
 .stm.todo{border:2px dashed var(--line)}

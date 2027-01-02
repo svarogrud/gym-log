@@ -1,6 +1,6 @@
 (function(){
   'use strict';
-  var APP_VERSION='76';
+  var APP_VERSION='77';
   var NEED_SCRIPT=8; // має збігатися з SCRIPT_VERSION у apps-script/Code.gs
   // Мова інтерфейсу: українська або англійська (⚙ → Мова). За замовчуванням — мова телефона.
   var LANG='uk';
@@ -14,6 +14,9 @@
 "Прибрано з тренування": "Removed from the workout",
 "У кінець списку?": "Move to the end?",
 "Так": "Yes",
+"Почати вправу": "Start exercise",
+"Вправу розпочато, скасувати": "Exercise started, undo",
+"початок вправи": "exercise start",
 "Зал": "Gym",
 "Пізніше": "Later",
 "Прибрати з тренування": "Remove from workout",
@@ -968,7 +971,7 @@
     var p=lastDone(day);if(!p)return null;
     var man=dayOrd[day];if(man&&man.at&&man.at>(p.finished||p.updated||0))return null; // порядок змінили вручну пізніше
     var ids=sIds(p).filter(function(id){return base.indexOf(id)>=0});
-    var t0=function(id){var m=Infinity;(p.ex[id]||[]).forEach(function(x){if(x.done&&x.t&&x.t<m)m=x.t});return m};
+    var t0=function(id){var m=p.st&&p.st[id]&&(p.ex[id]||[]).some(function(x){return x.done})?p.st[id]:Infinity;(p.ex[id]||[]).forEach(function(x){if(x.done&&x.t&&x.t<m)m=x.t});return m};
     var pos={};ids.forEach(function(id,i){pos[id]=i});
     var done=ids.filter(function(id){return t0(id)<Infinity}).sort(function(a,b){return t0(a)-t0(b)||pos[a]-pos[b]});
     var di=0,res=ids.map(function(id){return t0(id)<Infinity?done[di++]:id}); // невиконані лишаються на своїх місцях
@@ -1405,7 +1408,7 @@
       (d.lab||[T('хв')]).forEach(function(l,i){
         f+='<label class="cff" for="cf-'+id+'-'+i+'"><span>'+esc(l)+'</span><input id="cf-'+id+'-'+i+'" type="text" inputmode="decimal" autocomplete="off" value="'+(cv[i]!=null?fw(cv[i]):'')+'" data-ex="'+id+'" data-cf="'+i+'"'+(lk?' readonly':'')+'></label>';
       });
-      var cst=on?'done':(lk||cur.finished?'skip':'todo');
+      var cst=on?'done':(lk||cur.finished?'skip':(cur.st&&cur.st[id]?'go':'todo'));
       return '<section class="ex st-'+cst+(on?' fin':'')+(lk?' lk':'')+'" id="c-'+id+'"><div class="exh"><div>'+titleBtn(id,cst)+(d.n2||d.mc?'<p class="tag">'+(d.mc?'<span class="mcode">'+esc(d.mc)+'</span>':'')+(d.n2?'<span class="n2">'+esc(d.n2)+'</span>':'')+'</p>':'')+'</div>'+(!on&&!lk?cardActs(id,false,true):'')+'</div>'+
         '<div class="cardio'+(on?' on':'')+'"><div class="cfr">'+f+'</div>'+
         '<button class="cdone" data-act="cardio" data-ex="'+id+'" aria-pressed="'+on+'"'+(lk?' disabled':'')+'>'+(on?T('Готово ✓'):(lk?T('Пропущено'):T('Позначити')))+'</button></div></section>';
@@ -1417,7 +1420,7 @@
       p+='<button class="plate'+(x.done?' on':'')+'" data-act="set" data-ex="'+id+'" data-i="'+i+'"'+(lk?' disabled':'')+' aria-pressed="'+x.done+T('" aria-label="Підхід ')+(i+1)+', '+repsOf(id,i,x)+T(' повторень"><b>')+repsOf(id,i,x)+'</b>'+(mixed?'<small>'+fw(x.w)+'</small>':'')+'</button>';
     });
     var doneW=arr.filter(function(x){return x.done}).map(function(x){return x.w}),shownW=doneW.length?doneW[0]:curW(arr);
-    var nd=arr.filter(function(q){return q.done}).length,st=all?'done':nd?'part':(lk||cur.finished?'skip':'todo');
+    var nd=arr.filter(function(q){return q.done}).length,st=all?'done':nd?'part':(lk||cur.finished?'skip':(cur.st&&cur.st[id]?'go':'todo'));
     return '<section class="ex st-'+st+(all?' fin':'')+(lk?' lk':'')+'" id="c-'+id+'"><div class="exh"><div>'+titleBtn(id,st,nd,arr.length)+(function(){var su=personal(id,'setup'),tg=d.tag&&!(d.n2&&normName(d.n2).indexOf(normName(d.tag))>=0)&&normName(d.n).indexOf(normName(d.tag))<0?d.tag:'';
         var t=[d.n2?'<span class="n2">'+esc(d.n2)+'</span>':'',tg?esc(tg):'',su?'⚙ '+esc(su):''].filter(Boolean).join(' · ');return t||d.mc?'<p class="tag">'+(d.mc?'<span class="mcode">'+esc(d.mc)+'</span>':'')+t+'</p>':''})()+
       '</div>'+
@@ -1441,6 +1444,7 @@
     sIds(s).forEach(function(id){
       var d=EX[id],arr=s.ex[id];if(!arr)return;
       var nm=d?d.n:id;
+      if(s.st&&s.st[id])ev.push({t:s.st[id],n:nm,w:T('початок вправи')});
       arr.forEach(function(x,i){
         if(!x.done||!x.t)return;
         var what=d&&d.t==='cardio'?cellText(id,arr):(arr.length>1?T('підхід ')+(i+1)+' · ':'')+repsOf(id,i,x)+(x.w?' × '+fw(x.w)+T(' кг'):'');
@@ -1821,10 +1825,10 @@
     clearTimeout(t._h);t._h=setTimeout(function(){t.classList.remove('on')},2200);
   }
   // Почали вправу не по черзі — ставимо її (з групою) одразу після вже розпочатих і показуємо
-  function jumpQueue(id){
+  function jumpQueue(id,quiet){
     var ids=sIds(cur),grp=grpMembers(cur,id,'ss').length>1?grpMembers(cur,id,'ss'):grpMembers(cur,id,'alt');
     if(grp.indexOf(id)<0)grp=[id];
-    var started=function(x){return grp.indexOf(x)<0&&cur.ex[x]&&anyDone(cur.ex[x])};
+    var started=function(x){return grp.indexOf(x)<0&&cur.ex[x]&&(anyDone(cur.ex[x])||!!(cur.st&&cur.st[x]))};
     var first=ids.filter(function(x){return grp.indexOf(x)>=0})[0];
     var before=ids.slice(0,ids.indexOf(first));
     if(!before.some(function(x){return !started(x)}))return false; // і так одразу після розпочатих
@@ -1832,6 +1836,7 @@
     cur.order=order;touch(cur);renderWorkout();
     var el=document.getElementById('c-'+id);
     if(el){var top=el.getBoundingClientRect().top+window.scrollY-90;window.scrollTo({top:Math.max(0,top),behavior:'smooth'});el.classList.add('jumped');setTimeout(function(){el.classList.remove('jumped')},1200)}
+    if(quiet)return true; // лише старт вправи: таймер не чіпаємо
     var sm=grpMembers(cur,id,'ss'),i0=cur.ex[id].map(function(x){return x.done}).lastIndexOf(true);
     var nx=sm.filter(function(y){return y!==id&&cur.ex[y][i0]&&!cur.ex[y][i0].done})[0];
     if(sm.length>1&&nx){hideRest();toast(T('Тепер: ')+EX[nx].n)}
@@ -2250,7 +2255,8 @@
     if(st==='done')mk='<span class="stm done" aria-label="'+T('Виконано')+'">✓</span>';
     else if(st==='part'){mk='<span class="stm part" aria-hidden="true"></span>';pill='<span class="stp part num">'+nd+'/'+tot+'</span>'}
     else if(st==='skip'){mk='<span class="stm skip" aria-hidden="true">–</span>';pill='<span class="stp skip">'+T('Пропущено')+'</span>'}
-    else if(st==='todo')mk='<span class="stm todo" aria-hidden="true"></span>';
+    else if(st==='todo'||st==='go'){var on=st==='go';
+      mk=locked()||cur.finished?'<span class="stm todo" aria-hidden="true"></span>':'<button class="stm '+st+'" data-act="exgo" data-ex="'+id+'" aria-pressed="'+on+'" aria-label="'+(on?T('Вправу розпочато, скасувати'):T('Почати вправу'))+', '+esc(d.n)+'">'+(on?'▶':'')+'</button>'}
     return '<h3 class="exttl">'+mk+'<button class="ttl" data-act="info" data-ex="'+id+'">'+esc(d.n)+'<span class="inf" aria-hidden="true">i</span></button>'+pill+'</h3>';
   }
 
@@ -2653,6 +2659,13 @@
         else if(setsDone(cur)<setsTotal(cur))startRest();
       }
       else hideRest();
+    }
+    else if(act==='exgo'){
+      // кружок статусу: «почати цю вправу» — стає одразу після розпочатих, час старту йде в хронологію; таймер не змінюється
+      cur.st=cur.st||{};
+      if(cur.st[id]){delete cur.st[id];touch(cur);refreshCard(id);return}
+      cur.st[id]=Date.now();touch(cur);
+      if(!jumpQueue(id,true))refreshCard(id);
     }
     else if(act==='alt'){
       var gfirst=b.getAttribute('data-g'),ag=EX[id].alt;
