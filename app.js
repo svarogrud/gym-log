@@ -1,6 +1,6 @@
 (function(){
   'use strict';
-  var APP_VERSION='77';
+  var APP_VERSION='78';
   var NEED_SCRIPT=8; // має збігатися з SCRIPT_VERSION у apps-script/Code.gs
   // Мова інтерфейсу: українська або англійська (⚙ → Мова). За замовчуванням — мова телефона.
   var LANG='uk';
@@ -2661,10 +2661,11 @@
       else hideRest();
     }
     else if(act==='exgo'){
-      // кружок статусу: «почати цю вправу» — стає одразу після розпочатих, час старту йде в хронологію; таймер не змінюється
+      // кружок статусу: «почати цю вправу» — стає одразу після розпочатих, час старту йде в хронологію; якщо таймер уже йде — не змінюється, інакше вмикається лічильник підходу
       cur.st=cur.st||{};
-      if(cur.st[id]){delete cur.st[id];touch(cur);refreshCard(id);return}
+      if(cur.st[id]){if(setStart===cur.st[id])hideRest();delete cur.st[id];touch(cur);refreshCard(id);return}
       cur.st[id]=Date.now();touch(cur);
+      if(restEl.hidden)startSetTimer(cur.st[id]); // таймера не було — рахуємо, скільки триває вправа
       if(!jumpQueue(id,true))refreshCard(id);
     }
     else if(act==='alt'){
