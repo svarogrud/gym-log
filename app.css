@@ -264,6 +264,8 @@ button.stm:active{transform:scale(.92)}
 .tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tabs button.on{color:var(--accent)}
 body.hastabs{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+body:has(#rest:not([hidden])){padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))}
+body.hastabs:has(#rest:not([hidden])){padding-bottom:calc(84px + 104px + env(safe-area-inset-bottom,0px))}
 /* деталі вправи */
 .mbox2{background:var(--surface);border-radius:8px;padding:8px;display:flex;justify-content:center}
 svg.musc{width:100%;max-width:340px;height:auto;display:block}
