@@ -94,6 +94,10 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 .plate.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .plate.on::after{border-color:color-mix(in srgb,var(--on-accent) 45%,transparent)}
 .plate.on small{color:var(--on-accent)}
+.plates{align-items:center}
+.plate.nx{width:76px;height:76px;border:3px solid var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 18%,transparent)}
+.plate.nx b{font-size:30px}
+.plate.nx::after{inset:9px;border-color:color-mix(in srgb,var(--accent) 35%,transparent)}
 .cardio{display:flex;flex-direction:column;gap:10px;border:2px solid var(--line);border-radius:6px;padding:12px 14px;background:var(--surface)}
 .cardio.on{border-color:var(--done)}
 .cfr{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:10px}

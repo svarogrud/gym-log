@@ -1,6 +1,6 @@
 (function(){
   'use strict';
-  var APP_VERSION='78';
+  var APP_VERSION='79';
   var NEED_SCRIPT=8; // має збігатися з SCRIPT_VERSION у apps-script/Code.gs
   // Мова інтерфейсу: українська або англійська (⚙ → Мова). За замовчуванням — мова телефона.
   var LANG='uk';
@@ -1427,7 +1427,24 @@
       (lk?'<div class="wt lockw"><b class="num">'+fw(shownW)+'</b><span>'+T('кг')+'</span></div></div>':'<div class="wt"><button data-act="wm" data-ex="'+id+T('" aria-label="Менше">−</button><label><input id="w-')+id+'" type="text" inputmode="decimal" value="'+fw(curW(arr))+'" data-ex="'+id+T('" aria-label="Вага, кг"><span>кг</span></label><button data-act="wp" data-ex="')+id+T('" aria-label="Більше">+</button></div></div>'))+
       '<div class="plates">'+p+(lk?'':cardActs(id,all,nd))+'</div>'+(!lk&&!hintShown++?'<p class="hint">'+T('Утримуйте підхід, щоб змінити його вагу чи повтори. − і + змінюють вагу наступних підходів.')+'</p>':'')+'</section>';
   }
+  // Активна плитка: наступний невідмічений підхід поточної вправи (розпочатої, інакше першої за чергою) — більша
+  function activeEx(){
+    if(!cur||cur.finished||locked())return null;
+    var ids=sIds(cur).filter(function(id){var d=EX[id],a=cur.ex[id];if(!d||d.t==='cardio'||!a||a.every(function(x){return x.done}))return false;
+      var am=grpMembers(cur,id,'alt');if(am.length>1&&cur.alt&&cur.alt[EX[id].alt]&&cur.alt[EX[id].alt]!==id)return false;return true});
+    var on=ids.filter(function(id){return anyDone(cur.ex[id])||(cur.st&&cur.st[id])});
+    var a=on[0]||ids[0];if(!a)return null;
+    var sm=grpMembers(cur,a,'ss').filter(function(y){return ids.indexOf(y)>=0});
+    if(sm.length>1){var nd=function(y){return cur.ex[y].filter(function(x){return x.done}).length};a=sm.reduce(function(m,y){return nd(y)<nd(m)?y:m},sm[0])}
+    return a;
+  }
+  function markActive(){
+    document.querySelectorAll('.plate.nx').forEach(function(e){e.classList.remove('nx')});
+    var a=activeEx();if(!a)return;
+    var pl=document.querySelector('#c-'+a+' .plate:not(.on)');if(pl)pl.classList.add('nx');
+  }
   function progress(){
+    markActive();
     var d=setsDone(cur),t=setsTotal(cur);
     var c=document.getElementById('pc'),b=document.getElementById('pb');
     if(c)c.textContent=d+' / '+t;
